@@ -1,0 +1,35 @@
+# Skies
+
+A mobile-first weather app: as many lists and places as you like, each with live weather, local time and the difference from yours. No account, no server, no build step.
+
+## Run it
+
+    python3 -m http.server 4173 --bind 127.0.0.1 --directory weather
+
+Open http://localhost:4173. To install it on a phone, put the `weather` folder on any static host with HTTPS and choose "Add to Home Screen". Installing, offline use and "Use my location" need HTTPS (or localhost).
+
+## Where data lives
+
+Lists, settings and saved forecasts are in the browser's IndexedDB. Only a place's coordinates or your search text go to the weather and place-name services.
+
+## Weather sources
+
+| Country | How |
+| --- | --- |
+| US, Norway, Sweden, Germany (via Bright Sky), Finland, Ireland, Canada, Hong Kong | The institute's own API |
+| UK, France, Netherlands, Denmark, Switzerland, Austria, Italy, Japan, China | The institute's own forecast model, via Open-Meteo |
+| Everywhere else | A blend of global models, via Open-Meteo |
+
+South Korea and Australia are wired up but their models returned no data in December 2026, so they show the global blend until the data returns. To add a country, edit `INSTITUTES` in `weather/js/sources.js`.
+
+Open-Meteo's free service is for non-commercial use.
+
+## Tests
+
+    cd weather && node --test
+
+## Android app
+
+`android/build.sh` packages the `weather` folder into `Skies.apk`. It needs a JDK and the Android SDK, but not Gradle. Before each new release, raise `versionCode` in `android/AndroidManifest.xml`.
+
+The first build creates a signing key in `android/signing/`, which git ignores. Keep it private and backed up. Phones only accept an update signed with the same key.
