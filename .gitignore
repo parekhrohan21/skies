@@ -1,0 +1,12 @@
+# Android signing key: never commit
+android/signing/
+*.keystore
+*.jks
+
+# Build output
+android/build/
+*.apk
+*.idsig
+
+.DS_Store
+.claude/
