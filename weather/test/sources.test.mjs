@@ -1,0 +1,47 @@
+// Run with: node --test
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { densify, assemble, parseOpenMeteo, wordsToCode, frozen, currentFrom, dayCode } from '../js/sources.js';
+import { difference, offsetMin } from '../js/time.js';
+import { sunTimes } from '../js/sky.js';
+import { readBackup } from '../js/store.js';
+const T = Date.UTC(2026, 11, 27, 0) / 1000, H = 3600, London = { lat: 51.5, lon: -0.12, tz: 'Europe/London' };
+const base = f => ({ rows: [...Array(24 * 12)].map((_, i) => ({ t: T + i * H, temp: 5, feels: 3, code: 3, rain: 0, ...f?.(i) })) });
+
+test('time difference handles half hours, dates and daylight saving', () => {
+  const d = difference(T + 20 * H, 'Asia/Kolkata', 'America/New_York');
+  assert.equal(d.text, '10h 30m ahead'); assert.equal(d.day, 'Tomorrow');
+  assert.equal(offsetMin(Date.UTC(2026, 6, 1) / 1000, 'Europe/London'), 60); assert.equal(offsetMin(T, 'Europe/London'), 0);
+});
+test('6-hourly rows are filled in hour by hour', () => {
+  const m = densify([{ t: T, temp: 0, rain: 1 }, { t: T + 6 * H, temp: 6, rain: 0 }]);
+  assert.equal(m.size, 7); assert.equal(m.get(T + 3 * H).temp, 3); assert.equal(m.get(T + 3 * H).rain, 1);
+});
+test('the institute wins and the base fills the gaps', () => {
+  const w = assemble(London, base(), { rows: [{ t: T + 12 * H, temp: 11, code: 61 }, { t: T + 13 * H, temp: 12 }] }, T + 12 * H);
+  const h = w.hours.find(x => x.t === T + 12 * H);
+  assert.deepEqual([h.temp, h.feels, h.code], [11, 9, 61]); assert.equal(w.days[0].hi, 12); assert.equal(w.days.length, 10);
+});
+test('works from the institute alone when the base is down', () => assert.equal(assemble(London, null, base(), T + H).days.length, 10));
+test('national model first, then the global blend', () => {
+  const r = parseOpenMeteo({ hourly: { time: [T, T + H, T + 2 * H], temperature_2m_x: [1, null, null], temperature_2m_best_match: [9, 9, 9] } }, ['x', 'best_match']);
+  assert.deepEqual(r.rows.map(x => x.temp), [1, 9, 9]); assert.equal(r.end, T);
+});
+test('wording and symbols become the right weather', () => {
+  for (const [s, c] of [['Chance Light Snow', 71], ['partlycloudy_night', 2], ['Mostly Sunny', 1], ['heavyrainshowers_day', 82], ['lightsleet', 68], ['A mix of sun and cloud', 2], ['clearsky_day', 0], ['Mainly cloudy', 3], ['Patchy Fog', 45], ['Chance of flurries', 71], ['LightCloud', 2]]) assert.equal(wordsToCode(s), c, s);
+  assert.equal(frozen(61, -8), 71); assert.equal(frozen(66, -8), 66); assert.equal(frozen(61, 1), 61);
+  assert.equal(dayCode([{ code: 0 }, { code: 0 }, { code: 3 }]), 0);
+});
+test('current conditions move between hours, and expire', () => {
+  const w = assemble(London, base(i => ({ temp: i })), null, T);
+  assert.equal(currentFrom(w, T + 1.5 * H).temp, 1.5); assert.equal(currentFrom(w, T + 40 * 24 * H), null);
+});
+test('sunrise in London is within 3 minutes of the almanac, and absent in polar night', () => {
+  const s = sunTimes(T, T + 24 * H, 51.5, -0.12);
+  assert.ok(Math.abs(s.rise - (T + 8 * H + 6 * 60)) < 180); assert.deepEqual(sunTimes(T, T + 24 * H, 69.65, 18.96), { rise: null, set: null });
+});
+test('backups are checked before use', () => {
+  assert.throws(() => readBackup('{"a":1}'));
+  const b = readBackup(JSON.stringify({ lists: [{ name: 'A', places: ['x', 'bad', 'nope'] }], places: { x: { name: 'X', lat: 1, lon: 2, tz: 'Asia/Tokyo', cc: 'JP' }, bad: { name: 'B', lat: 999, lon: 0, tz: 'UTC' } } }));
+  assert.deepEqual(b.lists[0].places, ['x']);
+});
