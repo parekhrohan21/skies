@@ -8,7 +8,7 @@ A mobile-first weather app: as many lists and places as you like, each with live
 
     python3 -m http.server 4173 --bind 127.0.0.1 --directory weather
 
-Open http://localhost:4173. To put it online, use any static host with HTTPS. `.github/workflows/web.yml` publishes it to GitHub Pages after each push to `main` that changes `weather/`, once Pages is set to deploy from GitHub Actions. Installing, offline use and "Use my location" need HTTPS (or localhost).
+Open http://localhost:4173. To put it online, use any static host with HTTPS. This repository publishes to GitHub Pages with `.github/workflows/web.yml`. Installing, offline use and "Use my location" need HTTPS (or localhost).
 
 ## Where data lives
 
@@ -34,9 +34,18 @@ Open-Meteo's free service is for non-commercial use.
 
     cd weather && node --test
 
+## Releasing
+
+The web app and the APK are the same code, and are always released together with the same version number.
+
+1. Raise `VERSION` in `weather/js/version.js`, then commit everything on `main`.
+2. Write the release notes in a file and run `./release.sh notes.md`.
+
+It runs the tests, builds the APK, publishes the web app, checks that the new version is live, and then releases the APK. Pushing without changing `VERSION` publishes neither. It needs the signing key and the GitHub CLI, so run it on the computer that has the key.
+
 ## Android app
 
-`android/build.sh` packages the `weather` folder into `Skies.apk`. It needs a JDK and the Android SDK, but not Gradle. Before each new release, raise `versionCode` in `android/AndroidManifest.xml`.
+`android/build.sh` packages the `weather` folder into `Skies.apk`. It needs a JDK and the Android SDK, but not Gradle.
 
 ### Widgets
 
@@ -46,4 +55,4 @@ Four sizes: 1 × 1, 2 × 2, 3 × 1 and 3 × 2. Add them from Settings in the app
 
 The first build creates a signing key in `android/signing/`, which git ignores. Keep it private and backed up. Phones only accept an update signed with the same key.
 
-The app's **Check for updates** button reads this repository's latest GitHub release, so tag releases like `v1.3` and attach the APK. To change the repository, edit `weather/js/update.js`.
+The app's **Check for updates** button reads this repository's latest GitHub release, which `release.sh` creates. To change the repository, edit `weather/js/update.js`.

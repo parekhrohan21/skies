@@ -1,9 +1,10 @@
 # Tests the web app and publishes the weather folder to GitHub Pages.
+# It runs when the version number changes, so the web app and the APK are released together. See release.sh.
 name: Web app
 on:
   push:
     branches: [main]
-    paths: ['weather/**', '.github/workflows/web.yml']
+    paths: ['weather/js/version.js']
   workflow_dispatch:
 permissions:
   contents: read

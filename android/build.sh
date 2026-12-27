@@ -7,8 +7,12 @@ BT="$(ls -d "$SDK"/build-tools/* | sort -V | tail -1)"
 JAR="$(ls "$SDK"/platforms/*/android.jar | sort -V | tail -1)"
 rm -rf build && mkdir -p build/{assets/www,classes,dex,gen}
 (cd ../weather && cp -R index.html widget.html manifest.webmanifest css js icons "$OLDPWD/build/assets/www/")
+# The version comes from the web app, so the two always match. 1.4 becomes code 10400, 1.4.2 becomes 10402.
+VERSION="$(sed -nE "s/^export const VERSION = '([0-9.]+)';.*/\1/p" ../weather/js/version.js)"
+IFS=. read -r MAJOR MINOR PATCH <<< "$VERSION"
+CODE=$((MAJOR * 10000 + MINOR * 100 + ${PATCH:-0}))
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml -A build/assets --java build/gen -o build/base.apk build/res.zip
+"$BT/aapt2" link -I "$JAR" --manifest AndroidManifest.xml --version-name "$VERSION" --version-code "$CODE" -A build/assets --java build/gen -o build/base.apk build/res.zip
 javac -Xlint:-options --release 11 -classpath "$JAR" -d build/classes $(find src build/gen -name '*.java')
 "$BT/d8" --release --min-api 26 --lib "$JAR" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../base.apk classes.dex)

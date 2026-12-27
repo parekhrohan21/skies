@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 // Run with: node --test
 import { newer } from '../js/update.js';
 import { feelsView } from '../js/feels.js';
@@ -66,4 +67,8 @@ test('landmarks: famous sights first, tragedies and offices never', () => {
 });
 test('update check compares versions as numbers', () => {
   assert.ok(newer('v1.10', '1.9')); assert.ok(newer('2.0', '1.9.9')); assert.ok(newer('1.3.1', '1.3')); assert.ok(!newer('v1.3', '1.3')); assert.ok(!newer('1.2', '1.3'));
+});
+test('every script is saved for offline use', () => {
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  for (const f of readdirSync(new URL('../js/', import.meta.url))) assert.ok(sw.includes(`'${f.replace('.js', '')}'`), `${f} is missing from sw.js`);
 });

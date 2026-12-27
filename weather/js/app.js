@@ -9,6 +9,7 @@ import { feelsView } from './feels.js';
 import { findSights, loadSight } from './landmarks.js';
 import { sharePicture } from './widget-share.js';
 import { findUpdate } from './update.js';
+import { VERSION } from './version.js';
 import { move, positions, settle, grow, shrink, ripple, count } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -482,7 +483,7 @@ const updateLine = () => (droid?.version ? `<div class="upd" aria-live="polite">
 let installer = null; // the browser's own install prompt, where it has one
 const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const onApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const installLine = () => (droid || installed() || !(installer || onApple) ? '' : `<div class="upd">${installer ? '<button class="btn quiet" data-install>Install Skies</button>' : '<span>To install Skies, tap Share, then Add to Home Screen.</span>'}</div>`);
+const installLine = () => `<div class="upd"><span>Skies ${VERSION}</span>${installed() || !(installer || onApple) ? '' : installer ? '<button class="btn quiet" data-install>Install Skies</button>' : '<span>To install Skies, tap Share, then Add to Home Screen.</span>'}</div>`;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (S && !editing) renderHome(); });
 addEventListener('appinstalled', () => { installer = null; if (S && !editing) renderHome(); });
 document.addEventListener('click', e => { if (e.target.closest('[data-install]') && installer) { installer.prompt(); installer = null; renderHome(); } });
