@@ -47,6 +47,8 @@ class Site {
         Bridge(Context c) { context = c.getApplicationContext(); }
         @JavascriptInterface public void catalog(String json) { Widgets.saveCatalog(context, json); }
         @JavascriptInterface public String widgetPlaces() { return Widgets.placesInUse(context); }
+        @JavascriptInterface public String pictureName(String id) { return Widgets.pictureName(context, id); }
+        @JavascriptInterface public void picture(String id, String name, String base64, boolean tall) { Widgets.savePicture(context, id, name, base64, tall); }
         @JavascriptInterface public void publish(String id, String json) { Widgets.saveForecast(context, id, json); }
     }
 }

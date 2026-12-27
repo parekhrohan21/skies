@@ -13,10 +13,14 @@ import android.graphics.*;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Base64;
 import android.util.SizeF;
 import android.view.View;
 import android.widget.RemoteViews;
 import java.util.*;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -35,7 +39,10 @@ class Widgets {
             e.commit();
             Set<String> used = inUse(c);
             e = prefs(c).edit();
-            for (String k : prefs(c).getAll().keySet()) if (k.startsWith("d:") && !used.contains(k.substring(2))) e.remove(k);
+            for (String k : prefs(c).getAll().keySet()) {
+                if (k.startsWith("d:") && !used.contains(k.substring(2))) e.remove(k);
+                if (k.startsWith("p:") && !used.contains(k.substring(2))) { e.remove(k); pictureFile(c, k.substring(2)).delete(); }
+            }
             e.apply();
         }
     }
@@ -66,6 +73,21 @@ class Widgets {
     /** Empty json means the place was deleted from every list in the app. */
     static void saveForecast(Context c, String place, String json) {
         prefs(c).edit().putString("d:" + place, json).commit();
+        for (int id : allIds(c)) if (place.equals(placeOf(c, id))) draw(c, AppWidgetManager.getInstance(c), id);
+    }
+
+    // ---------- landmark pictures: small grey photos the web code has already prepared ----------
+
+    static String pictureName(Context c, String place) { return prefs(c).getString("p:" + place, "").replaceFirst("^[tw]", ""); }
+    private static File pictureFile(Context c, String place) { return new File(c.getFilesDir(), "sight-" + Uri.encode(place)); }
+
+    static void savePicture(Context c, String place, String name, String base64, boolean tall) {
+        File f = pictureFile(c, place);
+        if (name.isEmpty()) { f.delete(); prefs(c).edit().remove("p:" + place).commit(); }
+        else {
+            try (FileOutputStream out = new FileOutputStream(f)) { out.write(Base64.decode(base64, Base64.DEFAULT)); } catch (IOException | IllegalArgumentException e) { return; }
+            prefs(c).edit().putString("p:" + place, (tall ? "t" : "w") + name).commit();
+        }
         for (int id : allIds(c)) if (place.equals(placeOf(c, id))) draw(c, AppWidgetManager.getInstance(c), id);
     }
 
@@ -112,7 +134,7 @@ class Widgets {
         } catch (JSONException ignored) { }
         boolean pick = place == null || (d != null && d.length() == 0);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_msg);
-        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { 0xff18233f, 0xff24345c, 0xff33476f }, false));
+        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { 0xff18233f, 0xff24345c, 0xff33476f }, false, null, false));
         v.setTextViewText(R.id.msg, pick ? "Choose a place" : d == null ? "Loading…" : "Open to refresh");
         v.setOnClickPendingIntent(android.R.id.background, pick ? pickIntent(c, id) : openIntent(c, place));
         return v;
@@ -131,7 +153,7 @@ class Widgets {
         boolean narrow = w < 110, tall = narrow && h >= 135, strip = !narrow && h < 125, square = !narrow && !strip && w < 215, panel = !narrow && !strip && !square;
         RemoteViews v = new RemoteViews(c.getPackageName(), tall ? R.layout.w_tall : narrow ? R.layout.w_tiny : strip ? R.layout.w_strip : square ? R.layout.w_square : R.layout.w_panel);
         JSONArray s = a.getJSONArray("sky");
-        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { Color.parseColor(s.getString(0)), Color.parseColor(s.getString(1)), Color.parseColor(s.getString(2)) }, a.getBoolean("stars")));
+        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { Color.parseColor(s.getString(0)), Color.parseColor(s.getString(1)), Color.parseColor(s.getString(2)) }, a.getBoolean("stars"), place, a.optBoolean("dark")));
         String name = d.getString("name"), degrees = Math.round(temp) + "°", range = a.isNull("hi") ? "" : "H:" + Math.max(a.getInt("hi"), Math.round(temp)) + "°  L:" + Math.min(a.getInt("lo"), Math.round(temp)) + "°";
         v.setTextViewText(R.id.name, name);
         v.setTextViewText(R.id.temp, degrees);
@@ -190,7 +212,7 @@ class Widgets {
     }
 
     /** A pane of glass over the sky at that place: its colours, a soft sheen, and a lit rim. */
-    private static Bitmap sky(Context c, float wDp, float hDp, int[] cols, boolean stars) {
+    private static Bitmap sky(Context c, float wDp, float hDp, int[] cols, boolean stars, String place, boolean dark) {
         float full = c.getResources().getDisplayMetrics().density, d = Math.min(full, (float) Math.sqrt(1100000 / (wDp * hDp)));
         int w = Math.max(1, Math.round(wDp * d)), h = Math.max(1, Math.round(hDp * d));
         float r = 24 * d;
@@ -214,6 +236,7 @@ class Widgets {
             for (int k = 0; k < Math.min(46, wDp * hDp / 700); k++) { p.setColor(Color.argb(50 + rnd.nextInt(110), 255, 255, 255)); g.drawCircle(rnd.nextFloat() * w, rnd.nextFloat() * h * 0.8f, (0.4f + rnd.nextFloat() * 0.5f) * d, p); }
             p.setColor(Color.BLACK);
         }
+        if (place != null) landmark(c, g, place, dark, w, h, wDp >= 215 || hDp < 125 && wDp >= 110);
         p.setShader(new RadialGradient(w * 0.85f, 0, Math.max(w, h) * 0.8f, 0x2effffff, 0x00ffffff, Shader.TileMode.CLAMP));
         g.drawRect(box, p);
         g.restore();
@@ -223,6 +246,42 @@ class Widgets {
         p.setShader(new LinearGradient(0, 0, w, h, new int[] { 0xb0ffffff, 0x30ffffff, 0x18ffffff, 0x78ffffff }, new float[] { 0, 0.3f, 0.65f, 1 }, Shader.TileMode.CLAMP));
         g.drawRoundRect(new RectF(line / 2, line / 2, w - line / 2, h - line / 2), r - line / 2, r - line / 2, p);
         return bmp;
+    }
+
+    /**
+     * The same tint as the app (see "Landmarks" in app.css). By day dark parts of the photo darken the sky, never lighten it.
+     * By night bright parts add a glow of at most 11%. So the text always stays readable.
+     */
+    private static void landmark(Context c, Canvas g, String place, boolean dark, int w, int h, boolean fade) {
+        String saved = prefs(c).getString("p:" + place, "");
+        if (saved.isEmpty()) return;
+        String path = pictureFile(c, place).getPath();
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(path, o);
+        o.inJustDecodeBounds = false;
+        for (o.inSampleSize = 1; o.outWidth / (o.inSampleSize * 2) >= w && o.outHeight / (o.inSampleSize * 2) >= h; ) o.inSampleSize *= 2;
+        Bitmap photo = BitmapFactory.decodeFile(path, o);
+        if (photo == null) return;
+        // On wide widgets the landmark keeps to the right, away from the place's name.
+        float left = fade ? w * 0.3f : 0, bw = w - left, k = Math.max(bw / photo.getWidth(), (float) h / photo.getHeight());
+        Matrix m = new Matrix();
+        m.setScale(k, k);
+        m.postTranslate(left + (bw - photo.getWidth() * k) / 2, (h - photo.getHeight() * k) * (saved.startsWith("t") ? 0.12f : 0.5f));
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        p.setColorFilter(new ColorMatrixColorFilter(dark
+            ? new float[] { 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0, 0, 0, 255, 0.114f, 0, 0, 0, 0 }
+            : new float[] { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -0.456f, 0, 0, 0, 153 }));
+        g.saveLayer(left, 0, w, h, null);
+        g.drawBitmap(photo, m, p);
+        if (fade) {
+            Paint edge = new Paint();
+            edge.setShader(new LinearGradient(left, 0, left + bw * 0.55f, 0, 0, 0xff000000, Shader.TileMode.CLAMP));
+            edge.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            g.drawPaint(edge); // the whole layer, so no edge column is missed
+        }
+        g.restore();
+        photo.recycle();
     }
 
     private static PendingIntent openIntent(Context c, String place) {

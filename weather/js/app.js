@@ -7,6 +7,9 @@ import { createScene } from './scene.js';
 import { widgetData } from './widget-data.js';
 import { feelsView } from './feels.js';
 import { findSights, loadSight } from './landmarks.js';
+import { sharePicture } from './widget-share.js';
+import { findUpdate } from './update.js';
+import { move, positions, settle, grow, shrink, ripple, count } from './motion.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -39,7 +42,13 @@ async function shareWeather(only) {
   if (!droid?.widgetPlaces) return;
   const ids = JSON.parse(droid.widgetPlaces()).filter(id => !only || id === only);
   await loadSaved(ids.filter(id => S.places[id]));
-  for (const id of ids) { const p = S.places[id], w = shown(id), d = p && w && widgetData(p, w, S.units); if (d || !p) droid.publish(id, d ? JSON.stringify(d) : ''); }
+  for (const id of ids) { const p = S.places[id], w = shown(id), d = p && w && widgetData(p, w, S.units); if (d || !p) droid.publish(id, d ? JSON.stringify(d) : ''); if (p) shareSight(id); }
+}
+
+async function shareSight(id) {
+  if (!droid?.picture || !JSON.parse(droid.widgetPlaces()).includes(id)) return;
+  const s = S.units.sights === false ? null : sights.get(id)?.pic ? sights.get(id) : await db.get('kv', `sight:${id}`).catch(() => null);
+  sharePicture(droid, id, s?.pic).catch(() => {});
 }
 
 async function save() {
@@ -101,7 +110,7 @@ async function sight(id) {
 function keepSight(id, s) {
   if (!S.places[id]) return;
   const old = sights.get(id)?.url; if (old) URL.revokeObjectURL(old);
-  sights.set(id, { ...s, url: s.pic && URL.createObjectURL(s.pic.blob) }); paint(id);
+  sights.set(id, { ...s, url: s.pic && URL.createObjectURL(s.pic.blob) }); paint(id); shareSight(id);
 }
 /** Shows the next photo when the first isn't a good one. */
 async function nextSight(id) {
@@ -127,7 +136,8 @@ const cardWatch = new IntersectionObserver(es => es.forEach(async e => {
 }), { rootMargin: '300px' });
 
 // ---------- home ----------
-function renderHome() {
+function renderHome(side = 0) {
+  const before = positions($$('.card', home));
   const l = activeList(), scroll = $('.lists')?.scrollLeft || 0;
   cardWatch.disconnect(); seen.clear();
   home.className = editing ? 'edit' : '';
@@ -138,9 +148,11 @@ function renderHome() {
     ${l.places.length ? `<ul class="cards">${l.places.map(id => (editing ? editRow(S.places[id]) : `<li class="card wait" data-id="${esc(id)}"></li>`)).join('')}</ul>` : `<div class="empty">${weatherIcon(2)}<h2>No places in ${esc(l.name)}</h2><p>Add anywhere from a capital city to a small village. There’s no limit.</p>
       <button class="btn" data-do="search">${ui('plus')}Add a place</button><button class="btn quiet glass" data-do="here">${ui('pin')}Use my location</button></div>`}
     ${l.places.length ? `<p class="foot">Time differences are from your time, ${esc(deviceZone().split('/').pop().replace(/_/g, ' '))}.</p>` : ''}
+    ${updateLine()}
     <div class="dock"><button class="glass find" data-do="search">${ui('search')}<span>Search or add a place</span></button><button class="glass ib big" data-do="lists" aria-label="Manage lists">${ui('folder')}</button></div>`;
   ambient(); $('.lists').scrollLeft = scroll;
   if (!editing) for (const c of $$('.card', home)) { fillCard(c); cardWatch.observe(c); }
+  if (!open) settle(before, $$('.card', home), side);
   spinner();
 }
 const editRow = p => `<li class="card" data-id="${esc(p.id)}"><button class="ib red" data-remove="${esc(p.id)}" aria-label="Remove ${esc(p.name)}">${ui('trash')}</button>
@@ -156,11 +168,13 @@ function fillCard(li) {
   const id = li.dataset.id, p = S.places[id], w = shown(id), st = status.get(id), now = nowSec(), c = w && currentFrom(w, now), day = isDay(now, p.lat, p.lon);
   const today = todayRange(w, p, now, c), alert = w?.alerts.find(a => !a.until || a.until > now);
   const wx = c?.code, fall = (wx >= 71 && wx <= 77) || wx === 85 || wx === 86 ? ' snow' : wx >= 51 ? ' rain' : !day && wx < 3 ? ' stars' : '';
+  const wasWaiting = !!li._html && li.classList.contains('wait'), hadSight = li.classList.contains('sight');
   li.className = `card${c ? fall : ' wait'}${c ? sightClass(li, id, day) : ''}`;
   if (c) paintSky(li, p, c, now);
   const line = c ? `${alert ? `<span class="warn">${ui('alert')}</span>${esc(cap(alert.title))}` : condition(c.code, day)}` : st?.failed ? 'Couldn’t load. Tap to try again.' : w ? 'Saved forecast has run out' : 'Loading…';
   const html = `<button class="open" data-open="${esc(id)}"><span class="n">${esc(p.name)}</span><span class="d num"><small>${esc(p.region.split(', ').slice(-2).join(', '))}</small>${whenText(p, now)}</span><span class="t">${c ? `${deg(c.temp)}${S.units.feels ? '<small>Feels like</small>' : ''}` : ''}</span><span class="c">${line}</span><span class="h num">${today && c ? `H:${deg(today.hi)}  L:${deg(today.lo)}` : ''}</span></button><i class="pic"></i>`;
-  if (li._html !== html) { const f = li.contains(document.activeElement); li.innerHTML = li._html = html; if (f) li.firstChild.focus({ preventScroll: true }); }
+  if (li._html !== html) { const f = li.contains(document.activeElement); li.innerHTML = li._html = html; if (f) li.firstChild.focus({ preventScroll: true }); if (c && wasWaiting) move(li.firstChild, [{ opacity: .2 }, { opacity: 1 }], 350); }
+  if (!hadSight && li.classList.contains('sight') && !wasWaiting && seen.has(id)) move($('.pic', li), [{ opacity: 0 }, {}], 700);
 }
 
 // ---------- reordering, by drag or arrow keys ----------
@@ -174,16 +188,16 @@ home.addEventListener('pointerdown', e => {
     const at = () => { li.style.transform = `translateY(${y + scrollY - startY}px)`; };
     at();
     for (const [sib, dir] of [[li.previousElementSibling, -1], [li.nextElementSibling, 1]]) {
-      if (!sib) continue;
+      if (!sib || sib.getAnimations().length) continue;
       const a = li.getBoundingClientRect(), b = sib.getBoundingClientRect();
-      if (dir < 0 ? a.top < b.top + b.height / 2 : a.bottom > b.top + b.height / 2) { const before = li.offsetTop; dir < 0 ? sib.before(li) : sib.after(li); startY += li.offsetTop - before; at(); break; }
+      if (dir < 0 ? a.top < b.top + b.height / 2 : a.bottom > b.top + b.height / 2) { const before = li.offsetTop, was = sib.offsetTop; dir < 0 ? sib.before(li) : sib.after(li); startY += li.offsetTop - before; at(); move(sib, [{ transform: `translateY(${was - sib.offsetTop}px)` }, { transform: 'none' }], 200); break; }
     }
     raf = requestAnimationFrame(step);
   };
   raf = requestAnimationFrame(step);
   const move = ev => { y = ev.clientY; };
   // Moving the row in the page can drop pointer capture, so listen on the window.
-  const end = () => { cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); li.classList.remove('drag'); li.style.transform = ''; keepOrder(); };
+  const end = () => { cancelAnimationFrame(raf); removeEventListener('pointermove', move); removeEventListener('pointerup', end); removeEventListener('pointercancel', end); const from = li.style.transform; li.classList.remove('drag'); li.style.transform = ''; if (from) move(li, [{ transform: `${from} scale(1.02)` }, { transform: 'none' }], 260); keepOrder(); };
   addEventListener('pointermove', move); addEventListener('pointerup', end); addEventListener('pointercancel', end);
 });
 home.addEventListener('keydown', e => {
@@ -203,16 +217,19 @@ const pageWatch = new IntersectionObserver(es => es.forEach(async e => {
 
 function openDetail(id) {
   const ids = [...activeList().places]; open = { ids, i: Math.max(0, ids.indexOf(id)) }; picked.clear();
-  detail.hidden = false; document.body.style.overflow = 'hidden'; home.inert = true;
+  const card = $(`.card[data-id="${CSS.escape(id)}"]`, home)?.getBoundingClientRect();
+  detail.hidden = false; detail.inert = false; document.body.style.overflow = 'hidden'; home.inert = true;
   pageWatch.disconnect();
   pager.innerHTML = ids.map(x => `<article class="page" data-id="${esc(x)}" aria-label="${esc(S.places[x].name)}"></article>`).join('');
   pager.scrollLeft = open.i * pager.clientWidth;
   $$('.page', pager).forEach(p => pageWatch.observe(p));
   history.pushState({ detail: 1 }, ''); renderBar(); setSky(id); $('[data-do=back]', bar).focus({ preventScroll: true });
+  grow(detail, card, pager, bar);
 }
 function closeDetail() {
-  const id = open?.ids[open.i]; open = null; detail.hidden = true; home.inert = false; document.body.style.overflow = ''; scene.stop(); pageWatch.disconnect(); pager.innerHTML = '';
+  const id = open?.ids[open.i]; open = null; detail.inert = true; home.inert = false; document.body.style.overflow = '';
   const c = id && $(`.card[data-id="${CSS.escape(id)}"]`, home); c?.scrollIntoView({ block: 'nearest' }); c?.firstChild?.focus({ preventScroll: true });
+  shrink(detail, c?.getBoundingClientRect(), pager, () => { if (open) return; detail.hidden = true; scene.stop(); pageWatch.disconnect(); pager.innerHTML = ''; });
 }
 addEventListener('popstate', () => { if (sheet.open) sheet.close(); if (open) closeDetail(); });
 function go(i, smooth = true) { if (open && i >= 0 && i < open.ids.length) pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' }); }
@@ -228,7 +245,7 @@ function renderBar() {
 function setSky(id) {
   const p = S.places[id], w = weather.get(id), now = nowSec(), c = w && currentFrom(w, now), alt = sunAltitude(now, p.lat, p.lon);
   paintSky($('#sky'), p, c, now);
-  const L = $('#sight'); L.className = sightClass(L, id, alt > -4);
+  const L = $('#sight'), had = L.style.getPropertyValue('--sight'); L.className = sightClass(L, id, alt > -4); if (L.className && had !== L.style.getPropertyValue('--sight')) move(L, [{ opacity: 0 }, {}], 500);
   scene.show({ code: c?.code ?? 0, alt: Math.round(alt), cloud: Math.round((c?.cloud ?? 0) / 20) * 20, wind: Math.round((c?.wind ?? 0) / 10) * 10 });
 }
 
@@ -319,11 +336,11 @@ function fillPage(el) {
   if (focus) $(`[data-day="${focus}"]`, el)?.focus({ preventScroll: true });
 }
 pager.addEventListener('click', e => {
-  const f = e.target.closest('[data-feel]'); if (f) { const pg = f.closest('.page'), top = pg.scrollTop; S.units.feels = f.dataset.feel === '1'; save(); $$('.page', pager).forEach(x => x.dataset.on && fillPage(x)); pg.scrollTop = top; $$('.card', home).forEach(fillCard); $(`[data-feel="${f.dataset.feel}"]`, pg).focus({ preventScroll: true }); return; }
+  const f = e.target.closest('[data-feel]'); if (f) { const pg = f.closest('.page'), top = pg.scrollTop; const big = () => parseInt($('.big', pg)?.textContent, 10), was = big(); S.units.feels = f.dataset.feel === '1'; save(); $$('.page', pager).forEach(x => x.dataset.on && fillPage(x)); pg.scrollTop = top; $$('.card', home).forEach(fillCard); count($('.big', pg), was, big(), v => `${v}°`); if (mode === 'temp') ripple($$('.hr .num', pg), 6); ripple($$('.day .lo, .day .hi, .hl', pg), 6); $(`[data-feel="${f.dataset.feel}"]`, pg).focus({ preventScroll: true }); return; }
   if (e.target.closest('[data-photo]')) return nextSight(e.target.closest('.page').dataset.id);
-  const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; const pg = m.closest('.page'); fillPage(pg); $(`[data-mode=${mode}]`, pg).focus({ preventScroll: true }); return; }
+  const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; const pg = m.closest('.page'); fillPage(pg); ripple($$('.hr', pg)); $(`[data-mode=${mode}]`, pg).focus({ preventScroll: true }); return; }
   const d = e.target.closest('[data-day]'), r = e.target.closest('[data-retry]'), page = e.target.closest('.page');
-  if (d) { const id = page.dataset.id, k = d.dataset.day, isToday = k === dateKey(nowSec(), S.places[id].tz); picked.set(id, picked.get(id) === k || isToday ? null : k); fillPage(page); $('.hrs', page).scrollLeft = 0; const box = $('[data-hours]', page); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
+  if (d) { const id = page.dataset.id, k = d.dataset.day, isToday = k === dateKey(nowSec(), S.places[id].tz); picked.set(id, picked.get(id) === k || isToday ? null : k); fillPage(page); $('.hrs', page).scrollLeft = 0; ripple($$('.hr', page)); const box = $('[data-hours]', page); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
   if (r) { want(r.dataset.retry, true); fillPage(page); }
 });
 
@@ -332,10 +349,10 @@ let sheetClick = null;
 function showSheet(title, body, onClick, tall) {
   sheet.className = tall ? 'tall' : ''; sheetClick = onClick; sheet.setAttribute('aria-label', title);
   sheet.innerHTML = `<div class="sh"><h2>${esc(title)}</h2><button class="ib" data-close aria-label="Close">${ui('close')}</button></div><div class="sb">${body}</div>`;
-  if (!sheet.open) sheet.showModal();
+  if (!sheet.open) sheet.showModal(); else move($('.sb', sheet), [{ opacity: 0, transform: 'translateX(18px)' }, { opacity: 1, transform: 'none' }], 260);
 }
 sheet.addEventListener('click', e => { if (e.target === sheet || e.target.closest('[data-close]')) return sheet.close(); sheetClick?.(e); });
-sheet.addEventListener('close', () => { document.body.append(toastEl); sheet.innerHTML = ''; renderHome(); if (open) $('[data-do=back]', bar)?.focus({ preventScroll: true }); });
+sheet.addEventListener('close', () => { document.body.append(toastEl); setTimeout(() => { if (!sheet.open) sheet.innerHTML = ''; }, 400); renderHome(); if (open) $('[data-do=back]', bar)?.focus({ preventScroll: true }); });
 
 let toastTimer;
 function toast(msg, undo) {
@@ -382,7 +399,7 @@ function searchSheet() {
       const at = q.match(/^(-?\d+(?:\.\d+)?)[,\s]+(-?\d+(?:\.\d+)?)$/);
       const r = at && Math.abs(at[1]) <= 90 && Math.abs(at[2]) <= 180 ? [await placeAt(+at[1], +at[2])] : wide ? await searchWider(q) : await searchPlaces(q);
       if (my !== token) return;
-      results = r; draw(r.length ? '' : wide ? 'Nothing found. Check the spelling, or enter coordinates like 51.5, -0.12.' : 'Nothing found with that name. Try a wider search.');
+      results = r; requestAnimationFrame(() => ripple($$('.row', found))); draw(r.length ? '' : wide ? 'Nothing found. Check the spelling, or enter coordinates like 51.5, -0.12.' : 'Nothing found with that name. Try a wider search.');
     } catch { if (my === token) { results = []; draw('Search isn’t working right now. Check your connection and try again.'); } }
   }
   input.addEventListener('input', () => { wide = false; clearTimeout(timer); timer = setTimeout(find, 280); });
@@ -434,11 +451,12 @@ function settingsSheet() {
     <h3>Glass</h3><div class="slide"><span>Clear</span><input type="range" min="0" max="100" value="${S.units.glass ?? 40}" aria-label="Glass, from clear to tinted"><span>Tinted</span></div>
     ${droid?.addWidget ? `<h3>Home screen widgets</h3><p>Pick a size to add one. You can resize it later by touching and holding it.</p><div class="acts wid">${[['tiny', '1 × 1', 1, 1], ['square', '2 × 2', 2, 2], ['strip', '3 × 1', 3, 1], ['panel', '3 × 2', 3, 2]].map(([k, t, w, h]) => `<button data-widget="${k}" aria-label="Add a ${t} widget"><i style="width:${w * 18}px;height:${h * 18}px"></i>${t}</button>`).join('')}</div>` : ''}
     <h3>Backup</h3><p>Your lists are stored only on this device. Clearing browser data deletes them, so save a backup if they matter to you.</p><div class="acts"><button class="btn quiet" data-export>Save a backup</button><button class="btn quiet" data-import>Restore a backup</button></div><input type="file" accept="application/json,.json" hidden>
-    <h3>Where the weather comes from</h3><p>Direct from NWS (US), MET Norway, SMHI (Sweden), DWD (Germany, via Bright Sky), FMI (Finland), Met Éireann (Ireland), Environment Canada and the Hong Kong Observatory.</p><p style="margin-top:8px">National forecast models via <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) for the UK, France, Netherlands, Denmark, Switzerland, Austria, Italy, Japan and China. Other countries use a blend of global models. Each forecast names its source.</p><p style="margin-top:8px">Place names from GeoNames and © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p><p style="margin-top:8px">Landmarks from Wikipedia. Photos from Wikimedia Commons, credited at the bottom of each forecast.</p>`, e => {
+    <h3>Where the weather comes from</h3><p>Direct from NWS (US), MET Norway, SMHI (Sweden), DWD (Germany, via Bright Sky), FMI (Finland), Met Éireann (Ireland), Environment Canada and the Hong Kong Observatory.</p><p style="margin-top:8px">National forecast models via <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) for the UK, France, Netherlands, Denmark, Switzerland, Austria, Italy, Japan and China. Other countries use a blend of global models. Each forecast names its source.</p><p style="margin-top:8px">Place names from GeoNames and © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p><p style="margin-top:8px">Landmarks from Wikipedia. Photos from Wikimedia Commons, credited at the bottom of each forecast.</p>${updateLine()}`, e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { S.units[b.dataset.k] = /^(true|false)$/.test(b.dataset.v) ? b.dataset.v === 'true' : b.dataset.v; save(); $$(`[data-k=${b.dataset.k}]`, sheet).forEach(x => x.setAttribute('aria-pressed', x === b)); }
     if ('export' in b.dataset) { const text = JSON.stringify({ app: 'skies', lists: S.lists, places: S.places }, null, 1), name = `skies-backup-${dateKey(nowSec(), deviceZone())}.json`; if (window.SkiesAndroid) return SkiesAndroid.saveBackup(name, text); const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
     if (b.dataset.widget && !droid.addWidget(b.dataset.widget)) toast('Your home screen doesn’t support this. Touch and hold it, then choose Widgets.');
+    if (b.dataset.k === 'sights') shareWeather();
     if ('import' in b.dataset) $('[type=file]', sheet).click();
   });
   $('[type=range]', sheet).addEventListener('input', e => { S.units.glass = +e.target.value; applyGlass(); });
@@ -455,12 +473,24 @@ function settingsSheet() {
   });
 }
 
+// ---------- updates (Android app only: the web version updates itself) ----------
+let update = { text: 'Check for updates' };
+const updateInner = () => `<span>Skies ${esc(droid.version())}</span>${update.url ? `<a class="btn" href="${esc(update.url)}" target="_blank" rel="noopener">${update.text}</a>` : `<button class="btn quiet" data-update ${update.busy ? 'disabled' : ''}>${update.text}</button>`}`;
+const updateLine = () => (droid?.version ? `<div class="upd" aria-live="polite">${updateInner()}</div>` : '');
+document.addEventListener('click', async e => {
+  if (!e.target.closest('[data-update]')) return;
+  const show = u => { update = u; $$('.upd').forEach(x => { x.innerHTML = updateInner(); move(x.lastChild, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], 260); }); };
+  show({ text: 'Checking…', busy: true });
+  try { const u = await findUpdate(droid.version()); show(u ? { url: u.url, text: `Download Skies ${esc(u.version)}` } : { text: 'You have the latest version' }); }
+  catch { show({ text: 'Couldn’t check. Try again' }); }
+});
+
 // ---------- taps ----------
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || sheet.contains(b)) return;
   const d = b.dataset;
   if (d.open) { if (status.get(d.open)?.failed && !weather.has(d.open)) { want(d.open, true); return paint(d.open); } return openDetail(d.open); }
-  if (d.list) { S.active = d.list; save(); renderHome(); $('.chip[aria-pressed=true]').scrollIntoView({ inline: 'nearest', block: 'nearest' }); return; }
+  if (d.list) { const at = id => S.lists.findIndex(l => l.id === id), side = Math.sign(at(d.list) - at(activeList().id)); S.active = d.list; save(); renderHome(side); $('.chip[aria-pressed=true]').scrollIntoView({ inline: 'nearest', block: 'nearest' }); return; }
   if (d.member) return memberSheet(d.member);
   if (d.remove) { const l = activeList(), back = snapshot(), name = S.places[d.remove].name; l.places = l.places.filter(x => x !== d.remove); if (!l.places.length) editing = false; tidy(); save(); renderHome(); return toast(`Removed ${name}`, back(renderHome)); }
   ({

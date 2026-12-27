@@ -7,6 +7,8 @@ import * as db from './js/store.js';
 import { fetchWeather } from './js/sources.js';
 import { widgetData } from './js/widget-data.js';
 import { feelsView } from './js/feels.js';
+import { findSights, loadSight } from './js/landmarks.js';
+import { sharePicture } from './js/widget-share.js';
 const A = window.SkiesAndroid;
 try {
   const S = await db.get('kv', 'state');
@@ -19,6 +21,11 @@ try {
     }
     const d = w && widgetData(p, S.units.feels ? feelsView(w, p) : w, S.units);
     if (d) A.publish(id, JSON.stringify(d));
+    let s = S.units.sights === false ? null : await db.get('kv', `sight:${id}`);
+    if (!s && S.units.sights !== false) {
+      try { const list = await findSights(p); s = { at: Math.floor(Date.now() / 1000), list, n: 0, pic: list.length ? await loadSight(list, 0) : undefined }; await db.put('kv', `sight:${id}`, s); } catch { return; /* next time */ }
+    }
+    await sharePicture(A, id, s?.pic);
   }));
 } finally { A.refreshed(); }
 </script>

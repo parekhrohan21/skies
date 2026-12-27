@@ -106,9 +106,8 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 /* ---- sheets ---- */
 dialog { border: 0; padding: 0; color: #fff; background: #111723; width: 100%; max-width: 560px; margin: auto auto 0; border-radius: 22px 22px 0 0; max-height: calc(100dvh - var(--top) - 20px); overflow: hidden }
 dialog::backdrop { background: #03060cb0 }
-dialog[open] { display: flex; flex-direction: column; animation: rise .26s cubic-bezier(.2, .8, .2, 1) }
+dialog[open] { display: flex; flex-direction: column; }
 dialog.tall { height: calc(100dvh - var(--top) - 20px) }
-@keyframes rise { from { transform: translateY(60px) } }
 @media (min-width: 700px) { dialog { margin: auto; border-radius: 22px } dialog.tall { height: min(720px, 90dvh) } .tiles { grid-template-columns: repeat(3, 1fr) } .wide { grid-column: span 2 } }
 .sh { display: flex; align-items: center; padding: 8px 6px 4px 18px } .sh h2 { flex: 1; font-size: 20px; overflow-wrap: anywhere }
 .sb { overflow-y: auto; padding: 6px 18px calc(var(--bottom) + 22px); flex: 1; overscroll-behavior: contain }
@@ -191,3 +190,18 @@ body { -webkit-user-select: none; user-select: none } input, .al p { -webkit-use
 .t small { display: block; font-size: 12.5px; font-weight: 550; line-height: 1.2; letter-spacing: 0; text-align: right }
 .src a { color: inherit } .src .btn { margin-top: 12px }
 .seg + p { margin-top: 10px }
+
+/* ---- Motion ---- see also js/motion.js */
+button, .btn, .open { transition: transform .22s cubic-bezier(.3, 1.6, .5, 1), background-color .2s, opacity .2s } button:active:not(:disabled), .btn:active { transform: scale(.95) } .day:active, .row:active { transform: scale(.985) !important } .open:active { transform: none !important }
+.card { transition: transform .25s cubic-bezier(.3, 1.4, .5, 1) } .card:has(.open:active) { transform: scale(.975) }
+.seg button, .chip { position: relative; isolation: isolate } .seg [aria-pressed=true], .chip[aria-pressed=true] { background: none; box-shadow: none }
+.seg [aria-pressed=true]::before, .chip[aria-pressed=true]::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: #ffffff38; box-shadow: inset 0 0 0 1px #ffffff40, 0 3px 10px #0003 }
+dialog { transform: translateY(calc(100% + 40px)); transition: transform .3s cubic-bezier(.4, 0, .7, .4), display .3s allow-discrete, overlay .3s allow-discrete }
+dialog[open] { transform: none; transition: transform .44s cubic-bezier(.22, 1.12, .36, 1), display .44s allow-discrete, overlay .44s allow-discrete }
+dialog::backdrop { opacity: 0; transition: opacity .3s, display .3s allow-discrete, overlay .3s allow-discrete } dialog[open]::backdrop { opacity: 1 }
+@starting-style { dialog[open] { transform: translateY(calc(100% + 40px)) } dialog[open]::backdrop { opacity: 0 } }
+.al p { animation: drop .3s cubic-bezier(.22, 1, .36, 1) } @keyframes drop { from { opacity: 0; transform: translateY(-8px) } }
+.rng i, .rng u, .tube i { transition: left .4s, right .4s, height .4s }
+.box2 { transition: background-color .2s, transform .2s }
+.upd { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; font-size: 14px; color: #ffffffc4 }
+.upd a { text-decoration: none }

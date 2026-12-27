@@ -1,4 +1,5 @@
 // Run with: node --test
+import { newer } from '../js/update.js';
 import { feelsView } from '../js/feels.js';
 import { rank } from '../js/landmarks.js';
 import { widgetData } from '../js/widget-data.js';
@@ -62,4 +63,7 @@ test('landmarks: famous sights first, tragedies and offices never', () => {
   const pg = (title, description, v, pageimage = 'a.jpg') => ({ title, description, pageimage, pageviews: { a: v }, coordinates: [{ lat: 51.5, lon: -0.12 }] });
   const r = rank([pg('Tower Attack', 'Terrorist attack in London', 9999), pg('Big Tower', 'Clock tower in London', 500), pg('Auschwitz-Birkenau State Museum', 'Museum in Poland', 9999), pg('Dome', 'Monument to the victims of the atomic bombing', 9999), pg('Camp Museum', 'Museum at a former concentration camp', 9999), pg('Tower Holdings', 'Company in London', 900), pg('Old Bridge', 'Bridge in London', 90, 'x.svg'), pg('Tiny Chapel', 'Chapel in London', 2), pg('London', 'Capital city of England', 5000)], { ...London, name: 'London' });
   assert.deepEqual(r.map(x => x.name), ['Big Tower', 'London', 'Tiny Chapel']);
+});
+test('update check compares versions as numbers', () => {
+  assert.ok(newer('v1.10', '1.9')); assert.ok(newer('2.0', '1.9.9')); assert.ok(newer('1.3.1', '1.3')); assert.ok(!newer('v1.3', '1.3')); assert.ok(!newer('1.2', '1.3'));
 });

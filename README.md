@@ -26,7 +26,7 @@ Open-Meteo's free service is for non-commercial use.
 
 ## Landmark backgrounds
 
-`weather/js/landmarks.js` asks Wikipedia what's near a place, keeps recognisable sights (never tragedies, offices or stations), and ranks them by how many people read about them. The photo comes from Wikimedia Commons, is turned grey on the device and tinted by the sky, and is saved so it's fetched once. Each forecast credits its photo. Requests run one at a time and wait when Wikimedia says to. They can be turned off in Settings.
+`weather/js/landmarks.js` asks Wikipedia what's near a place, keeps recognisable sights (never tragedies, offices or stations), and ranks them by how many people read about them. The photo comes from Wikimedia Commons, is turned grey on the device and tinted by the sky, and is saved so it's fetched once. Each forecast credits its photo. Requests run one at a time and wait when Wikimedia says to. They can be turned off in Settings. The Android widgets show the same photos.
 
 ## Tests
 
@@ -43,3 +43,5 @@ Four sizes: 1 × 1, 2 × 2, 3 × 1 and 3 × 2. Add them from Settings in the app
 `Widgets.java` draws them from forecasts the web code hands over (`weather/js/widget-data.js`). When those are over 45 minutes old, `RefreshJob` loads `weather/widget.html` out of sight to fetch new ones; Android decides exactly when. After changing `weather/js/icons.js`, run `node android/tools/widget-icons.mjs` on a Mac to redraw the widget pictures.
 
 The first build creates a signing key in `android/signing/`, which git ignores. Keep it private and backed up. Phones only accept an update signed with the same key.
+
+The app's **Check for updates** button reads this repository's latest GitHub release, so tag releases like `v1.3` and attach the APK. To change the repository, edit `weather/js/update.js`.

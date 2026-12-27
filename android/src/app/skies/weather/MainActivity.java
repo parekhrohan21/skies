@@ -160,6 +160,9 @@ public class MainActivity extends Activity {
         Bridge() { super(MainActivity.this); }
         /** The place whose widget started the app, once. */
         @JavascriptInterface public String takeOpen() { String p = openPlace; openPlace = null; return p; }
+        @JavascriptInterface public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "?"; }
+        }
         @JavascriptInterface public boolean addWidget(String kind) {
             Class<?> k = "tiny".equals(kind) ? WidgetTiny.class : "square".equals(kind) ? WidgetSquare.class : "strip".equals(kind) ? WidgetStrip.class : WidgetPanel.class;
             AppWidgetManager m = getSystemService(AppWidgetManager.class);
