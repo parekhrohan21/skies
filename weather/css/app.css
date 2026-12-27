@@ -44,7 +44,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .open .n { grid-area: n; font-size: 21px; font-weight: 650; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden }
 .open .d small { display: block; font-size: 13.5px; font-weight: 500; opacity: .88 }
 .open .d { grid-area: d; font-size: 14px; font-weight: 550; margin-top: 3px }
-.open .t { grid-area: t; justify-self: end; font-size: 50px; font-weight: 250; line-height: 1; letter-spacing: -.03em }
+.open .t { grid-area: t; justify-self: end; font-size: 50px; font-weight: 300; line-height: 1; letter-spacing: -.03em }
 .open .c { grid-area: c; font-size: 14.5px; font-weight: 500; align-self: end; margin-top: 12px }
 .open .h { grid-area: h; font-size: 14.5px; font-weight: 550; align-self: end; text-align: right }
 .open .warn { display: inline-flex; vertical-align: -3px; margin-right: 4px }
@@ -75,7 +75,7 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 .hero { text-align: center; text-shadow: 0 1px 6px #0004; padding: 0 0 20px }
 .hero h2 { font-size: 31px; font-weight: 500; line-height: 1.15; overflow-wrap: anywhere }
 .hero .reg { font-size: 14px; font-weight: 500 }
-.hero .big { font-size: 100px; font-weight: 200; line-height: 1.08; letter-spacing: -.05em; margin-left: .22em }
+.hero .big { font-size: 100px; font-weight: 300; line-height: 1.08; letter-spacing: -.05em; margin-left: .22em }
 .hero .cond { font-size: 19px; font-weight: 550 } .hero .hl { font-size: 18px; font-weight: 550 }
 .when { display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; background: var(--glass); border-radius: 18px; padding: 7px 16px; margin-top: 12px; font-weight: 600; font-size: 15px }
 .box { background: var(--glass); border: 1px solid #ffffff17; border-radius: 18px; padding: 12px 14px; backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); min-width: 0 }
@@ -108,7 +108,7 @@ dialog { border: 0; padding: 0; color: #fff; background: #111723; width: 100%; m
 dialog::backdrop { background: #03060cb0 }
 dialog[open] { display: flex; flex-direction: column; animation: rise .26s cubic-bezier(.2, .8, .2, 1) }
 dialog.tall { height: calc(100dvh - var(--top) - 20px) }
-@keyframes rise { from { transform: translateY(40px); opacity: 0 } }
+@keyframes rise { from { transform: translateY(60px) } }
 @media (min-width: 700px) { dialog { margin: auto; border-radius: 22px } dialog.tall { height: min(720px, 90dvh) } .tiles { grid-template-columns: repeat(3, 1fr) } .wide { grid-column: span 2 } }
 .sh { display: flex; align-items: center; padding: 8px 6px 4px 18px } .sh h2 { flex: 1; font-size: 20px; overflow-wrap: anywhere }
 .sb { overflow-y: auto; padding: 6px 18px calc(var(--bottom) + 22px); flex: 1; overscroll-behavior: contain }
@@ -124,3 +124,57 @@ dialog.tall { height: calc(100dvh - var(--top) - 20px) }
 #toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto } #toast button { font-weight: 700; min-height: 44px; color: #8a5a00 }
 @media (max-width: 340px) { .hero .big { font-size: 84px } .day { grid-template-columns: 44px 38px 34px 1fr 34px; font-size: 15.5px } .tile strong { font-size: 25px } }
 @media (prefers-reduced-motion: reduce) { *, ::before { animation: none !important; transition: none !important } }
+
+/* ============ Glass ============
+   One material everywhere: a frosted tint, a lit rim and a soft lift. --g (0 to 1) comes from Settings. */
+:root { --g: .4; --tint: rgb(14 22 40 / calc(.1 + var(--g) * .62)); --frost: blur(calc(14px + var(--g) * 22px)) saturate(1.7) brightness(1.06); --r: 26px;
+  --rim: linear-gradient(155deg, #ffffffa8, #ffffff2e 26%, #ffffff12 52%, #ffffff24 78%, #ffffff70);
+  --lift: 0 10px 30px #00061438, inset 0 1px 12px #ffffff14 }
+.glass, .box, #bar .pos.glass { position: relative; isolation: isolate; background: linear-gradient(180deg, #ffffff24, #ffffff0a 45%, #ffffff12), var(--tint); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); box-shadow: var(--lift); border: 0 }
+.glass::after, .box::after, .card::after, dialog::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; background: var(--rim); pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0) }
+.glass { transition: transform .18s cubic-bezier(.3, 1.6, .6, 1), filter .18s } button.glass:active, .glass:has(button:active) { transform: scale(1.05); filter: brightness(1.18) }
+
+#ambient { position: fixed; inset: 0; z-index: -1; background: radial-gradient(120% 60% at 85% -5%, var(--c), #0000 70%), radial-gradient(110% 55% at 0% 28%, var(--b), #0000 72%), radial-gradient(120% 60% at 90% 100%, var(--b), #0000 75%), var(--a); transition: --a .8s, --b .8s, --c .8s }
+#ambient::after { content: ''; position: absolute; inset: 0; background: #060a14; opacity: .5 }
+#home { padding-bottom: calc(var(--bottom) + 104px) }
+.top { gap: 10px; min-height: 60px } .top h1 { font-size: 34px }
+.top .txt { color: #fff; border-radius: 22px; padding: 0 18px } .group { display: flex; border-radius: 22px }
+.lists { gap: 4px; margin-bottom: 12px }
+.chip { background: #0000; color: #ffffffd9; padding: 0 16px } .chip[aria-pressed=true] { background: #ffffff2e; color: #fff; box-shadow: inset 0 0 0 1px #ffffff3d, 0 4px 14px #0003 }
+.cards { gap: 12px } .card { border-radius: 28px; box-shadow: 0 8px 24px #0006142e } .open:focus-visible { border-radius: 28px }
+.card.wait, .edit .card { background: linear-gradient(180deg, #ffffff1f, #ffffff0d), #0e162877 } .edit .card { border-radius: 24px } .drag { background: #26324a !important }
+.foot { color: #ffffffc4 } .empty p { color: #ffffffd0 }
+.dock { position: fixed; z-index: 4; left: 0; right: 0; bottom: 0; padding: 12px var(--pad) calc(var(--bottom) + 12px); display: flex; gap: 10px; justify-content: center; pointer-events: none } .dock > * { pointer-events: auto }
+.dock .find { margin: 0; height: 54px; border-radius: 27px; max-width: 520px; color: #fff; padding: 0 18px; font-size: 17px; font-weight: 500 } .dock .find .ui { width: 22px }
+.ib.big { width: 54px; height: 54px } .edit .dock { display: none }
+.btn { border-radius: 26px; min-height: 50px } .btn.quiet { background-color: #ffffff1c; color: #fff }
+
+#sky::after { content: ''; position: absolute; inset: 0; background: radial-gradient(90% 40% at 78% 4%, #ffffff1f, #0000) }
+.in { gap: 12px } .box { border-radius: var(--r); padding: 14px 16px } .hrs { margin: 0 -16px; padding: 0 8px }
+.when { background: none; box-shadow: none; padding: 0; margin-top: 8px }
+.lead { font-size: 17px; font-weight: 550; line-height: 1.35; margin-bottom: 12px }
+.his { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px } .hi3 { background: #ffffff17; border-radius: 16px; padding: 10px 11px; display: grid; min-width: 0 } .hi3 .ui { width: 20px; height: 20px; margin-bottom: 5px } .hi3 span { font-size: 13px; font-weight: 500 } .hi3 b { font-size: 21px; font-weight: 600; line-height: 1.25; white-space: nowrap; letter-spacing: -.02em } .hi3 b small { font-size: 12.5px; letter-spacing: 0 } .hi3 > small { font-size: 13px }
+.hd { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px } .hd h3 { font-size: 13.5px; font-weight: 600; opacity: .88 }
+.seg { background: #ffffff17; border-radius: 22px } .seg button { border-radius: 19px; color: #ffffffd9 } .seg [aria-pressed=true] { background: #ffffff38; color: #fff; box-shadow: inset 0 0 0 1px #ffffff40, 0 3px 10px #0003 }
+.seg.mini { margin: 0; padding: 2px } .seg.mini button { min-height: 36px; padding: 0 13px; font-size: 14px }
+.tube { width: 8px; height: 30px; border-radius: 4px; background: #ffffff29; position: relative; overflow: hidden; align-self: center } .tube i { position: absolute; inset: auto 0 0; background: #7cc8ff; border-radius: 4px }
+.hr .sm { font-size: 13px } .hr .sm small { font-size: 11.5px } .sum { border: 0; margin: 0; padding-bottom: 10px }
+.day[aria-pressed=true] { border-radius: 16px }
+
+.page { padding-bottom: calc(var(--bottom) + 96px) }
+#bar { background: linear-gradient(#0000, #050a1466); border: 0; -webkit-backdrop-filter: none; backdrop-filter: none; padding: 26px var(--pad) calc(var(--bottom) + 12px); justify-content: space-between; pointer-events: none } #bar > * { pointer-events: auto }
+#bar .pos { flex: none; height: 54px; border-radius: 27px; padding: 0 5px; font-size: 15px } #bar .pos:not(.glass) { visibility: hidden }
+
+dialog { background: linear-gradient(180deg, #ffffff1c, #ffffff08 30%), rgb(20 27 43 / calc(.66 + var(--g) * .3)); -webkit-backdrop-filter: blur(36px) saturate(1.7); backdrop-filter: blur(36px) saturate(1.7); border-radius: 34px; width: calc(100% - 16px); margin: auto auto calc(var(--bottom) + 8px); box-shadow: 0 20px 60px #000a }
+dialog::backdrop { background: #03060c73 } dialog.tall { height: calc(100dvh - var(--top) - var(--bottom) - 28px) }
+.sh { padding: 14px 12px 6px 22px } .sh h2 { font-size: 21px } .sh .ib { background: #ffffff1f } .sb { padding: 6px 22px 22px } .row { background: none }
+.inp { background: #ffffff17; border: 0; border-radius: 24px; padding: 0 18px } .inp::placeholder, .sb p, .mid small { color: #c3cbda }
+.slide { display: flex; align-items: center; gap: 14px; min-height: 48px; font-size: 14.5px } .slide input { flex: 1; min-width: 0; height: 44px; accent-color: #fff }
+#toast { background: #f4f6faf2; bottom: calc(var(--bottom) + 84px) }
+@media (min-width: 700px) { dialog { margin: auto } }
+@media (prefers-reduced-transparency: reduce) { :root { --g: 1 !important } }
+.wid { gap: 10px } .wid button { flex: 1 1 64px; min-height: 84px; border-radius: 20px; background: #ffffff17; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 8px; font-size: 14.5px; font-weight: 600 } .wid i { border-radius: 6px; background: linear-gradient(160deg, #3f7fc4, #7fb2e0); box-shadow: inset 0 0 0 1px #ffffff66 }
+body { -webkit-user-select: none; user-select: none } input, .al p { -webkit-user-select: text; user-select: text }
+/* Cards get their glass edge from plain shadows, which are cheaper than a mask on every card of a long list. */
+.card::after { -webkit-mask: none !important; mask: none !important; background: none !important; padding: 0 !important; box-shadow: inset 0 0 0 1px #ffffff2b, inset 1px 1px 0 #ffffff47, inset -1px -1px 0 #ffffff1f }

@@ -1,4 +1,5 @@
 // Run with: node --test
+import { widgetData } from '../js/widget-data.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { densify, assemble, parseOpenMeteo, wordsToCode, frozen, currentFrom, dayCode } from '../js/sources.js';
@@ -44,4 +45,10 @@ test('backups are checked before use', () => {
   assert.throws(() => readBackup('{"a":1}'));
   const b = readBackup(JSON.stringify({ lists: [{ name: 'A', places: ['x', 'bad', 'nope'] }], places: { x: { name: 'X', lat: 1, lon: 2, tz: 'Asia/Tokyo', cc: 'JP' }, bad: { name: 'B', lat: 999, lon: 0, tz: 'UTC' } } }));
   assert.deepEqual(b.lists[0].places, ['x']);
+});
+test('widgets get the right local hour, units and time difference', () => {
+  const p = { ...London, name: 'London', tz: 'Asia/Kolkata' }, w = { ...assemble(London, base(i => ({ temp: i })), null, T), at: T };
+  const d = widgetData(p, w, { temp: 'f', h24: true }, T + 1800);
+  assert.equal(d.points[0].temp, 32.9); assert.equal(d.points[1].t, T + H); assert.equal(d.points[1].label, '06:30'); assert.equal(d.points.length, 49);
+  assert.match(d.points[0].sky.join(), /^(#[0-9a-f]{6},?){3}$/); assert.equal(widgetData(p, w, { temp: 'c' }, T + 40 * 24 * H), null);
 });

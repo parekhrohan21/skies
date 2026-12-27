@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Skies widget refresh</title>
+<script type="module">
+// Loaded out of sight by the Android app to refresh its widgets with the app's own code and saved lists.
+import * as db from './js/store.js';
+import { fetchWeather } from './js/sources.js';
+import { widgetData } from './js/widget-data.js';
+const A = window.SkiesAndroid;
+try {
+  const S = await db.get('kv', 'state');
+  await Promise.all(JSON.parse(A.widgetPlaces()).map(async id => {
+    const p = S?.places[id];
+    if (!p) return A.publish(id, '');
+    let w = await db.get('weather', id);
+    if (!w || Date.now() / 1000 - w.at > 1500) {
+      try { w = await fetchWeather(p, w); await db.put('weather', id, w); } catch { /* keep the saved forecast */ }
+    }
+    const d = w && widgetData(p, w, S.units);
+    if (d) A.publish(id, JSON.stringify(d));
+  }));
+} finally { A.refreshed(); }
+</script>

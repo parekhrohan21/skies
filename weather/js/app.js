@@ -4,6 +4,7 @@ import { clock, hourLabel, weekday, dateLabel, dateKey, difference, ago, nowSec,
 import { sunAltitude, isDay, skyColors } from './sky.js';
 import { condition, weatherIcon, ui } from './icons.js';
 import { createScene } from './scene.js';
+import { widgetData } from './widget-data.js';
 
 const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -24,7 +25,21 @@ const time = (t, tz) => clock(t, tz, S.units.h24);
 const activeList = () => S.lists.find(l => l.id === S.active) || S.lists[0];
 const listsWith = id => S.lists.filter(l => l.places.includes(id));
 
+/** Glass strength: 0 is clear, 100 is nearly solid. */
+function applyGlass() { document.documentElement.style.setProperty('--g', (S.units.glass ?? 40) / 100); }
+
+// ---------- Android widgets: hand over the place list and the forecasts they show ----------
+const droid = window.SkiesAndroid;
+function shareCatalog() { droid?.catalog?.(JSON.stringify(S.lists.flatMap(l => l.places.map(id => ({ id, name: S.places[id].name, region: S.places[id].region, list: l.name }))))); }
+async function shareWeather(only) {
+  if (!droid?.widgetPlaces) return;
+  const ids = JSON.parse(droid.widgetPlaces()).filter(id => !only || id === only);
+  await loadSaved(ids.filter(id => S.places[id]));
+  for (const id of ids) { const p = S.places[id], w = weather.get(id), d = p && w && widgetData(p, w, S.units); if (d || !p) droid.publish(id, d ? JSON.stringify(d) : ''); }
+}
+
 async function save() {
+  shareCatalog(); shareWeather();
   try { await db.put('kv', 'state', S); } catch { toast('Couldn’t save to this device. Storage may be full or blocked.'); }
 }
 
@@ -43,7 +58,7 @@ function pump() {
     const id = queue.shift(), p = S.places[id];
     if (!p) { status.delete(id); continue; }
     busy++;
-    fetchWeather(p, weather.get(id)).then(w => { weather.set(id, w); status.delete(id); db.put('weather', id, w).catch(() => {}); }, e => {
+    fetchWeather(p, weather.get(id)).then(w => { weather.set(id, w); status.delete(id); db.put('weather', id, w).catch(() => {}); shareWeather(id); }, e => {
       if (e?.status === 429 && pausedUntil < Date.now()) pausedUntil = Date.now() + 20000;
       if (e?.status === 429) queue.push(id); else status.set(id, { failed: nowSec() });
     }).finally(() => { busy--; paint(id); pump(); });
@@ -55,6 +70,7 @@ function paint(id) {
   if (!S.places[id]) return;
   const card = $(`.card[data-id="${CSS.escape(id)}"]`, home);
   if (card && !editing) fillCard(card);
+  if (id === activeList().places[0]) ambient();
   const page = $(`.page[data-id="${CSS.escape(id)}"]`, pager);
   if (page?.dataset.on) fillPage(page);
   if (open && open.ids[open.i] === id) setSky(id);
@@ -74,16 +90,15 @@ function renderHome() {
   const l = activeList(), scroll = $('.lists')?.scrollLeft || 0;
   cardWatch.disconnect(); seen.clear();
   home.className = editing ? 'edit' : '';
-  home.innerHTML = `<header class="top"><h1>Weather</h1>${editing ? '<button class="txt" data-do="edit">Done</button>' : `
-    ${l.places.length ? `<button class="txt" data-do="edit">Edit</button><button class="ib" data-do="refresh" aria-label="Refresh">${ui('refresh')}</button>` : ''}
-    <button class="ib" data-do="settings" aria-label="Settings">${ui('gear')}</button>`}</header>
-    <button class="find" data-do="search">${ui('search')}Search for a city, town or village</button>
+  home.innerHTML = `<header class="top"><h1>Weather</h1>${editing ? '<button class="glass txt" data-do="edit">Done</button>' : `
+    ${l.places.length ? '<button class="glass txt" data-do="edit">Edit</button>' : ''}<div class="glass group">${l.places.length ? `<button class="ib" data-do="refresh" aria-label="Refresh">${ui('refresh')}</button>` : ''}<button class="ib" data-do="settings" aria-label="Settings">${ui('gear')}</button></div>`}</header>
     <nav class="lists" aria-label="Lists">${S.lists.map(x => `<button class="chip" data-list="${x.id}" aria-pressed="${x === l}"><span>${esc(x.name)}</span><small>${x.places.length}</small></button>`).join('')}
-    <button class="chip" data-do="lists" aria-label="Manage lists">${ui('folder')}Lists</button></nav>
+    </nav>
     ${l.places.length ? `<ul class="cards">${l.places.map(id => (editing ? editRow(S.places[id]) : `<li class="card wait" data-id="${esc(id)}"></li>`)).join('')}</ul>` : `<div class="empty">${weatherIcon(2)}<h2>No places in ${esc(l.name)}</h2><p>Add anywhere from a capital city to a small village. There’s no limit.</p>
-      <button class="btn" data-do="search">${ui('plus')}Add a place</button><button class="btn quiet" data-do="here">${ui('pin')}Use my location</button></div>`}
-    ${l.places.length ? `<p class="foot">Time differences are from your time, ${esc(deviceZone().split('/').pop().replace(/_/g, ' '))}.</p>` : ''}`;
-  $('.lists').scrollLeft = scroll;
+      <button class="btn" data-do="search">${ui('plus')}Add a place</button><button class="btn quiet glass" data-do="here">${ui('pin')}Use my location</button></div>`}
+    ${l.places.length ? `<p class="foot">Time differences are from your time, ${esc(deviceZone().split('/').pop().replace(/_/g, ' '))}.</p>` : ''}
+    <div class="dock"><button class="glass find" data-do="search">${ui('search')}<span>Search or add a place</span></button><button class="glass ib big" data-do="lists" aria-label="Manage lists">${ui('folder')}</button></div>`;
+  ambient(); $('.lists').scrollLeft = scroll;
   if (!editing) for (const c of $$('.card', home)) { fillCard(c); cardWatch.observe(c); }
   spinner();
 }
@@ -94,6 +109,8 @@ const editRow = p => `<li class="card" data-id="${esc(p.id)}"><button class="ib 
 
 const whenText = (p, now) => { const d = difference(now, p.tz); return `${time(now, p.tz)}${d.day ? ` ${d.day.toLowerCase()}` : ''} · ${d.min ? d.text : 'Same as you'}`; };
 function paintSky(el, p, c, now) { skyColors(sunAltitude(now, p.lat, p.lon), c?.code ?? 1, c?.cloud ?? 0).forEach((v, i) => el.style.setProperty(['--a', '--b', '--c'][i], v)); }
+/** The home screen glows with the sky of the first place in the list. */
+function ambient() { const p = S.places[activeList().places[0]], w = p && weather.get(p.id), now = nowSec(); if (p) paintSky($('#ambient'), p, w && currentFrom(w, now), now); else ['--a', '--b', '--c'].forEach(v => $('#ambient').style.removeProperty(v)); }
 function fillCard(li) {
   const id = li.dataset.id, p = S.places[id], w = weather.get(id), st = status.get(id), now = nowSec(), c = w && currentFrom(w, now), day = isDay(now, p.lat, p.lon);
   const today = todayRange(w, p, now, c), alert = w?.alerts.find(a => !a.until || a.until > now);
@@ -164,7 +181,7 @@ addEventListener('keydown', e => { if (!open || sheet.open) return; if (e.key ==
 
 function renderBar() {
   const { i, ids } = open, had = bar.contains(document.activeElement) ? document.activeElement.dataset.do : null;
-  bar.innerHTML = `<button class="ib" data-do="member-open" aria-label="Choose lists for this place">${ui('folder')}</button><div class="pos">${ids.length > 1 ? `<button class="ib" data-do="prev" aria-label="Previous place" ${i ? '' : 'disabled'}>${ui('back')}</button><span class="num">${i + 1} of ${ids.length}</span><button class="ib" data-do="next" aria-label="Next place" ${i < ids.length - 1 ? '' : 'disabled'}>${ui('next')}</button>` : ''}</div><button class="ib" data-do="back" aria-label="All places">${ui('list')}</button>`;
+  bar.innerHTML = `<button class="glass ib big" data-do="member-open" aria-label="Choose lists for this place">${ui('folder')}</button><div class="pos${ids.length > 1 ? ' glass' : ''}">${ids.length > 1 ? `<button class="ib" data-do="prev" aria-label="Previous place" ${i ? '' : 'disabled'}>${ui('back')}</button><span class="num">${i + 1} of ${ids.length}</span><button class="ib" data-do="next" aria-label="Next place" ${i < ids.length - 1 ? '' : 'disabled'}>${ui('next')}</button>` : ''}</div><button class="glass ib big" data-do="back" aria-label="All places">${ui('list')}</button>`;
   if (had) $(`[data-do="${had}"]`, bar)?.focus({ preventScroll: true });
 }
 function setSky(id) {
@@ -187,13 +204,32 @@ function outlook(w, p, now, c) {
   if (windy >= 50) s += ` Gusts up to ${speed(windy)} ${speedUnit()}.`;
   return today?.text && w.src.short === 'HKO' ? esc(today.text) : s;
 }
+let mode = 'temp';
 function hourStrip(w, p, now, key) {
   const day = key && w.days.find(d => d.key === key);
   const hs = day ? w.hours.filter(h => dateKey(h.t, p.tz) === key) : w.hours.filter(h => h.t > now - 3600 && h.t <= now + 24 * 3600);
   if (!hs.length) return '';
-  const items = hs.map((h, i) => ({ t: h.t, html: `<div class="hr"><time>${!day && !i ? 'Now' : hourLabel(h.t, p.tz, S.units.h24)}</time>${weatherIcon(h.code, isDay(h.t, p.lat, p.lon))}<span class="p">${h.pop >= 15 ? pct(h.pop) : ''}</span><span class="num">${deg(!day && !i ? currentFrom(w, now)?.temp : h.temp)}</span></div>` }));
-  for (const d of w.days) for (const [t, name, icon] of [[d.rise, 'Sunrise', 'up'], [d.set, 'Sunset', 'down']]) if (t && t > (day ? hs[0].t : now) && t < hs.at(-1).t) items.push({ t, html: `<div class="hr" style="flex-basis:72px"><time>${time(t, p.tz)}</time><svg class="wx" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 22a8 8 0 0 1 16 0" fill="#ffd24a"/><path d="M4 25.500h24" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="${icon === 'up' ? 'M16 11V4M13 7l3-3 3 3' : 'M16 4v7M13 8l3 3 3-3'}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="p"></span><span>${name}</span></div>` });
+  const cell = {
+    temp: (h, i) => `${weatherIcon(h.code, isDay(h.t, p.lat, p.lon))}<span class="p">${h.pop >= 15 ? pct(h.pop) : ''}</span><span class="num">${deg(!day && !i ? currentFrom(w, now)?.temp : h.temp)}</span>`,
+    rain: h => `<span class="tube"><i style="height:${Math.max(0, Math.min(100, h.pop ?? 0))}%"></i></span><span class="p">${h.pop == null ? '' : pct(h.pop)}</span><span class="num sm">${h.rain > 0 ? rainAmt(h.rain) : '–'}</span>`,
+    wind: h => `<svg class="wx" viewBox="0 0 32 32" aria-hidden="true">${h.dir == null ? '' : `<path transform="rotate(${h.dir + 180} 16 16)" d="M16 5l7 20-7-4.500L9 25z" fill="#fff"/>`}</svg><span class="p g">${h.gust == null ? '' : `${speed(h.gust)}`}</span><span class="num">${speed(h.wind)}</span>`,
+  }[mode];
+  const items = hs.map((h, i) => ({ t: h.t, html: `<div class="hr"><time>${!day && !i ? 'Now' : hourLabel(h.t, p.tz, S.units.h24)}</time>${cell(h, i)}</div>` }));
+  if (mode === 'temp') for (const d of w.days) for (const [t, name, icon] of [[d.rise, 'Sunrise', 'up'], [d.set, 'Sunset', 'down']]) if (t && t > (day ? hs[0].t : now) && t < hs.at(-1).t) items.push({ t, html: `<div class="hr" style="flex-basis:72px"><time>${time(t, p.tz)}</time><svg class="wx" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 22a8 8 0 0 1 16 0" fill="#ffd24a"/><path d="M4 25.500h24" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="${icon === 'up' ? 'M16 11V4M13 7l3-3 3 3' : 'M16 4v7M13 8l3 3 3-3'}" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="p"></span><span>${name}</span></div>` });
   return items.sort((a, b) => a.t - b.t).map(x => x.html).join('');
+}
+/** The three facts most worth knowing in the next day. */
+function highlights(w, p, now) {
+  const next = w.hours.filter(h => h.t > now - 3600 && h.t <= now + 24 * 3600), top = f => next.reduce((a, b) => ((b[f] ?? -1) > (a[f] ?? -1) ? b : a), next[0]);
+  const rain = top('pop'), gust = top('gust'), uv = top('uv'), at = h => (h.t <= now ? 'now' : `at ${hourLabel(h.t, p.tz, S.units.h24)}`);
+  const sun = w.days.flatMap(d => [['rise', 'Sunrise', d.rise], ['set', 'Sunset', d.set]]).filter(x => x[2] > now).sort((a, b) => a[2] - b[2])[0];
+  const out = [
+    { s: (rain.pop ?? 0) / 100, i: 'rain', n: 'Rain', v: pct(rain.pop ?? 0), d: at(rain), show: rain.pop >= 20 },
+    { s: (gust.gust ?? 0) / 70, i: 'wind', n: 'Gusts', v: `${speed(gust.gust)}<small> ${speedUnit()}</small>`, d: at(gust), show: gust.gust != null },
+    { s: (uv.uv ?? 0) / 9, i: 'sun', n: 'UV peak', v: Math.round(uv.uv ?? 0), d: at(uv), show: uv.uv >= 1 },
+    sun && { s: 0.3, i: sun[0], n: sun[1], v: time(sun[2], p.tz).replace(/ (AM|PM)/, '<small> $1</small>'), d: dateKey(sun[2], p.tz) === dateKey(now, p.tz) ? 'today' : 'tomorrow', show: true },
+  ].filter(x => x?.show).sort((a, b) => b.s - a.s).slice(0, 3);
+  return out.map(x => `<div class="hi3">${ui(x.i)}<span>${x.n}</span><b class="num">${x.v}</b><small>${x.d}</small></div>`).join('');
 }
 function sunArc(p, d, now) {
   const start = d.t - 12 * 3600, X = t => ((t - start) / 86400) * 300, alts = [...Array(49)].map((_, i) => sunAltitude(start + i * 1800, p.lat, p.lon)), hi = Math.max(...alts, 6), lo = Math.min(...alts, -6), Y = a => 8 + ((hi - a) / (hi - lo)) * 64;
@@ -221,7 +257,8 @@ function fillPage(el) {
   el.innerHTML = `<div class="in">${hero}
     ${now - w.at > 3 * 3600 ? `<p class="stale">Showing the forecast saved ${ago(w.at, now)}</p>` : ''}
     ${alerts.map((a, i) => `<details class="box al" ${opened[i] ? 'open' : ''}><summary>${ui('alert')}<span>${esc(cap(a.title))}<small>${a.until ? `Until ${weekday(a.until, p.tz)} ${time(a.until, p.tz)}, ` : ''}${esc(w.src.short)}</small></span></summary><p>${esc(a.text || 'No further details were sent with this alert.')}</p></details>`).join('')}
-    <section class="box"><h3>${sel ? dateLabel(sel.t, p.tz) : 'Next 24 hours'}</h3><p class="sum">${sel ? `${sel.text ? esc(sel.text) : condition(sel.code)}${sel.text ? '' : '.'} High ${deg(sel.hi)}, low ${deg(sel.lo)}.` : outlook(w, p, now, c)}</p><div class="hrs" tabindex="0" role="group" aria-label="Hourly forecast">${hourStrip(w, p, now, key)}</div></section>
+    <section class="box"><h3>Highlights</h3><p class="lead">${outlook(w, p, now, c)}</p><div class="his">${highlights(w, p, now)}</div></section>
+    <section class="box" data-hours><div class="hd"><h3>${sel ? weekday(sel.t, p.tz, true) : 'Next 24 hours'}</h3><div class="seg mini" role="group" aria-label="Hourly view">${[['temp', 'Temp'], ['rain', 'Rain'], ['wind', 'Wind']].map(([k, t]) => `<button data-mode="${k}" aria-pressed="${mode === k}">${t}</button>`).join('')}</div></div>${sel || mode === 'wind' ? `<p class="sum">${sel ? `${sel.text ? esc(sel.text) : condition(sel.code)}${sel.text ? '' : '.'} High ${deg(sel.hi)}, low ${deg(sel.lo)}.` : ''}${mode === 'wind' ? ` Speed in ${speedUnit()}, gusts in blue.` : ''}</p>` : ''}<div class="hrs" tabindex="0" role="group" aria-label="Hourly forecast">${hourStrip(w, p, now, key)}</div></section>
     <section class="box"><h3>${days.length}-day forecast</h3>${days.map(d => `<button class="day num" data-day="${d.key}" aria-pressed="${d.key === key}" aria-label="${d === today ? 'Today' : dateLabel(d.t, p.tz)}: ${condition(d.code)}, high ${deg(d.hi)}, low ${deg(d.lo)}"><span>${d === today ? 'Today' : weekday(d.t, p.tz)}</span><span class="i">${weatherIcon(d.code)}${d.pop >= 20 && d.code >= 51 ? `<small>${pct(d.pop)}</small>` : ''}</span><span class="lo">${deg(d.lo)}</span><span class="rng"><i style="left:${X(d.lo)}%;right:${100 - X(d.hi)}%;background:linear-gradient(90deg,${tempColor(d.lo)},${tempColor(d.hi)})"></i>${d === today ? `<u style="left:${Math.max(2, Math.min(98, X(c.temp)))}%"></u>` : ''}</span><span class="hi">${deg(d.hi)}</span></button>`).join('')}</section>
     <div class="tiles">
       <section class="box tile"><h3>Feels like</h3><strong>${deg(c.feels)}</strong><p>${Math.abs(feels) < 2 ? 'Close to the actual temperature.' : feels < 0 ? 'Colder than the actual temperature.' : 'Warmer than the actual temperature.'}</p></section>
@@ -239,8 +276,9 @@ function fillPage(el) {
   if (focus) $(`[data-day="${focus}"]`, el)?.focus({ preventScroll: true });
 }
 pager.addEventListener('click', e => {
+  const m = e.target.closest('[data-mode]'); if (m) { mode = m.dataset.mode; const pg = m.closest('.page'); fillPage(pg); $(`[data-mode=${mode}]`, pg).focus({ preventScroll: true }); return; }
   const d = e.target.closest('[data-day]'), r = e.target.closest('[data-retry]'), page = e.target.closest('.page');
-  if (d) { const id = page.dataset.id, k = d.dataset.day, isToday = k === dateKey(nowSec(), S.places[id].tz); picked.set(id, picked.get(id) === k || isToday ? null : k); fillPage(page); $('.hrs', page).scrollLeft = 0; const box = $('.sum', page).closest('.box'); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
+  if (d) { const id = page.dataset.id, k = d.dataset.day, isToday = k === dateKey(nowSec(), S.places[id].tz); picked.set(id, picked.get(id) === k || isToday ? null : k); fillPage(page); $('.hrs', page).scrollLeft = 0; const box = $('[data-hours]', page); if (box.getBoundingClientRect().top < 0) box.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }
   if (r) { want(r.dataset.retry, true); fillPage(page); }
 });
 
@@ -347,13 +385,18 @@ function memberSheet(id) {
 function settingsSheet() {
   const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(S.units[k]) === v}">${t}</button>`).join('')}</div>`;
   showSheet('Settings', `<h3>Temperature</h3>${seg('temp', [['c', '°C'], ['f', '°F']])}<h3>Wind</h3>${seg('wind', [['kmh', 'km/h'], ['mph', 'mph'], ['ms', 'm/s']])}<h3>Clock</h3>${seg('h24', [['false', '12-hour'], ['true', '24-hour']])}
+    <h3>Glass</h3><div class="slide"><span>Clear</span><input type="range" min="0" max="100" value="${S.units.glass ?? 40}" aria-label="Glass, from clear to tinted"><span>Tinted</span></div>
+    ${droid?.addWidget ? `<h3>Home screen widgets</h3><p>Pick a size to add one. You can resize it later by touching and holding it.</p><div class="acts wid">${[['tiny', '1 × 1', 1, 1], ['square', '2 × 2', 2, 2], ['strip', '3 × 1', 3, 1], ['panel', '3 × 2', 3, 2]].map(([k, t, w, h]) => `<button data-widget="${k}" aria-label="Add a ${t} widget"><i style="width:${w * 18}px;height:${h * 18}px"></i>${t}</button>`).join('')}</div>` : ''}
     <h3>Backup</h3><p>Your lists are stored only on this device. Clearing browser data deletes them, so save a backup if they matter to you.</p><div class="acts"><button class="btn quiet" data-export>Save a backup</button><button class="btn quiet" data-import>Restore a backup</button></div><input type="file" accept="application/json,.json" hidden>
     <h3>Where the weather comes from</h3><p>Direct from NWS (US), MET Norway, SMHI (Sweden), DWD (Germany, via Bright Sky), FMI (Finland), Met Éireann (Ireland), Environment Canada and the Hong Kong Observatory.</p><p style="margin-top:8px">National forecast models via <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) for the UK, France, Netherlands, Denmark, Switzerland, Austria, Italy, Japan and China. Other countries use a blend of global models. Each forecast names its source.</p><p style="margin-top:8px">Place names from GeoNames and © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p>`, e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { S.units[b.dataset.k] = b.dataset.k === 'h24' ? b.dataset.v === 'true' : b.dataset.v; save(); $$(`[data-k=${b.dataset.k}]`, sheet).forEach(x => x.setAttribute('aria-pressed', x === b)); }
     if ('export' in b.dataset) { const text = JSON.stringify({ app: 'skies', lists: S.lists, places: S.places }, null, 1), name = `skies-backup-${dateKey(nowSec(), deviceZone())}.json`; if (window.SkiesAndroid) return SkiesAndroid.saveBackup(name, text); const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
+    if (b.dataset.widget && !droid.addWidget(b.dataset.widget)) toast('Your home screen doesn’t support this. Touch and hold it, then choose Widgets.');
     if ('import' in b.dataset) $('[type=file]', sheet).click();
   });
+  $('[type=range]', sheet).addEventListener('input', e => { S.units.glass = +e.target.value; applyGlass(); });
+  $('[type=range]', sheet).addEventListener('change', save);
   $('[type=file]', sheet).addEventListener('change', async e => {
     try {
       const d = db.readBackup(await e.target.files[0].text()), back = snapshot();
@@ -393,10 +436,20 @@ addEventListener('online', () => { for (const [id, s] of status) if (s.failed) s
 /** Back button. Returns false when there's nothing left to close. */
 window.skiesBack = () => { if (sheet.open) sheet.close(); else if (open) history.back(); else if (editing) { editing = false; renderHome(); } else return false; return true; };
 window.skiesToast = msg => toast(msg);
+/** Tapping a widget opens that place. */
+window.skiesOpen = async id => {
+  const l = S.lists.find(l => l.places.includes(id)); if (!l) return;
+  if (sheet.open) sheet.close();
+  if (open) { if (open.ids[open.i] === id) return; if (open.ids.includes(id)) return go(open.ids.indexOf(id), false); history.back(); await new Promise(r => setTimeout(r, 80)); }
+  S.active = l.id; editing = false; renderHome(); openDetail(id);
+};
 
 // ---------- start ----------
 S = await db.get('kv', 'state').catch(() => null) || db.freshState();
+applyGlass();
 history.replaceState({}, '');
 renderHome();
+shareCatalog(); shareWeather();
+{ const id = droid?.takeOpen?.(); if (id) skiesOpen(id); }
 navigator.storage?.persist?.().catch(() => {});
 if ('serviceWorker' in navigator && !window.SkiesAndroid) navigator.serviceWorker.register('sw.js').catch(() => {});

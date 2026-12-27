@@ -4,6 +4,20 @@ export function condition(code, day = true) {
   const n = { 0: day ? 'Sunny' : 'Clear', 1: day ? 'Mostly sunny' : 'Mostly clear', 2: 'Partly cloudy', 3: 'Cloudy', 45: 'Fog', 48: 'Icy fog', 51: 'Drizzle', 53: 'Drizzle', 55: 'Heavy drizzle', 56: 'Freezing drizzle', 57: 'Freezing drizzle', 61: 'Light rain', 63: 'Rain', 65: 'Heavy rain', 66: 'Freezing rain', 67: 'Freezing rain', 68: 'Sleet', 71: 'Light snow', 73: 'Snow', 75: 'Heavy snow', 77: 'Snow grains', 80: 'Light showers', 81: 'Showers', 82: 'Heavy showers', 85: 'Snow showers', 86: 'Heavy snow showers', 95: 'Thunderstorms', 96: 'Thunderstorms and hail', 99: 'Thunderstorms and hail' };
   return n[code] ?? 'Cloudy';
 }
+/** File name of the matching picture in the Android widgets. */
+export function iconName(code, day) {
+  const s = day ? 'day' : 'night';
+  if (code == null) return 'cloudy';
+  if (code === 0) return `clear_${s}`;
+  if (code <= 2) return `partly_${s}`;
+  if (code === 3) return 'cloudy';
+  if (code < 50) return 'fog';
+  if (code >= 95) return 'storm';
+  if ([56, 57, 66, 67, 68].includes(code)) return 'sleet';
+  if ((code >= 71 && code <= 77) || code >= 85) return 'snow';
+  if (code >= 80) return `showers_${s}`;
+  return code === 65 ? 'heavy_rain' : code < 60 ? 'drizzle' : 'rain';
+}
 const SUN = '#ffd24a', MOON = '#f3e6b8', CLOUD = '#f1f5fa', DARK = '#c3cedb', RAIN = '#8ed0ff', SNOW = '#ffffff';
 const rays = (cx, cy, a, b, w) => [...Array(8)].map((_, i) => { const t = (i * Math.PI) / 4, c = Math.cos(t), s = Math.sin(t); return `<path d="M${(cx + a * c).toFixed(1)} ${(cy + a * s).toFixed(1)}L${(cx + b * c).toFixed(1)} ${(cy + b * s).toFixed(1)}" stroke="${SUN}" stroke-width="${w}" stroke-linecap="round"/>`; }).join('');
 const sun = (cx, cy, r) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${SUN}"/>${rays(cx, cy, r + 2.6, r + 5, 2)}`;
@@ -32,6 +46,7 @@ const UI = {
   back: '<path d="M14.5 5.5L8 12l6.5 6.5"/>', next: '<path d="M9.5 5.5L16 12l-6.5 6.5"/>', refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4"/><path d="M19.8 3.5v4.2h-4.2"/>',
   grip: '<path d="M6 9.5h12M6 14.5h12"/>', check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>', trash: '<path d="M5 7h14M10 7V4.8h4V7M7 7l.8 12.2h8.4L17 7"/>', pin: '<path d="M20 4L3.8 10.6l7 2.6 2.6 7z"/>',
   alert: '<path d="M12 4l9 15.5H3z"/><path d="M12 10v4.5M12 17v.01"/>', folder: '<path d="M4 7.5h5.5l2 2H20v9H4z"/>', drop: '<path d="M12 4c3.5 4.2 5.5 7 5.5 9.7a5.5 5.5 0 0 1-11 0C6.500 11 8.500 8.200 12 4z"/>',
+  wind: '<path d="M3 9h11.500a2.700 2.700 0 1 0-2.600-3.500M3 13h15.500a2.700 2.700 0 1 1-2.600 3.500M3 17h7.500a2.200 2.200 0 1 1-2.100 2.800"/>', rain: '<path d="M7 14.500a4 4 0 0 1 .3-8 5 5 0 0 1 9.500 1.200 3.500 3.500 0 0 1 .2 6.800z"/><path d="M9 17.500l-1 2.500M13 17.500l-1 2.500M17 17.500l-1 2.500"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3.500v1.500M12 19v1.500M3.500 12H5M19 12h1.500M6 6l1 1M17 17l1 1M6 18l1-1M17 7l1-1"/>', set: '<path d="M7 16a5 5 0 0 1 10 0M3 16h1.500M19.500 16H21M4 20h16M12 4v5M9.500 6.800L12 9.200l2.500-2.400"/>', rise: '<path d="M7 16a5 5 0 0 1 10 0M3 16h1.500M19.500 16H21M4 20h16M12 9V4M9.500 6.400L12 4l2.500 2.400"/>',
   up: '<path d="M12 19V6M6.500 11.500L12 6l5.500 5.500"/>', edit: '<path d="M5 19l1-4L16.500 4.500l3 3L9 18z"/>',
 };
 export const ui = n => `<svg class="ui" viewBox="0 0 24 24" aria-hidden="true">${UI[n]}</svg>`;
