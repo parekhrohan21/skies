@@ -1,5 +1,5 @@
 // Keeps the app itself available offline. Forecasts are saved separately, in IndexedDB.
-const CACHE = 'skies-4';
+const CACHE = 'skies-5';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', ...['app', 'store', 'sources', 'time', 'sky', 'icons', 'scene', 'widget-data', 'feels', 'landmarks', 'motion', 'update', 'widget-share'].map(n => `js/${n}.js`)];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('skies-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

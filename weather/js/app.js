@@ -476,7 +476,16 @@ function settingsSheet() {
 // ---------- updates (Android app only: the web version updates itself) ----------
 let update = { text: 'Check for updates' };
 const updateInner = () => `<span>Skies ${esc(droid.version())}</span>${update.url ? `<a class="btn" href="${esc(update.url)}" target="_blank" rel="noopener">${update.text}</a>` : `<button class="btn quiet" data-update ${update.busy ? 'disabled' : ''}>${update.text}</button>`}`;
-const updateLine = () => (droid?.version ? `<div class="upd" aria-live="polite">${updateInner()}</div>` : '');
+const updateLine = () => (droid?.version ? `<div class="upd" aria-live="polite">${updateInner()}</div>` : installLine());
+
+// ---------- installing the web version ----------
+let installer = null; // the browser's own install prompt, where it has one
+const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const onApple = /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const installLine = () => (droid || installed() || !(installer || onApple) ? '' : `<div class="upd">${installer ? '<button class="btn quiet" data-install>Install Skies</button>' : '<span>To install Skies, tap Share, then Add to Home Screen.</span>'}</div>`);
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installer = e; if (S && !editing) renderHome(); });
+addEventListener('appinstalled', () => { installer = null; if (S && !editing) renderHome(); });
+document.addEventListener('click', e => { if (e.target.closest('[data-install]') && installer) { installer.prompt(); installer = null; renderHome(); } });
 document.addEventListener('click', async e => {
   if (!e.target.closest('[data-update]')) return;
   const show = u => { update = u; $$('.upd').forEach(x => { x.innerHTML = updateInner(); move(x.lastChild, [{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], 260); }); };

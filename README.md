@@ -1,12 +1,14 @@
 # Skies
 
+**[Open the web app](https://parekhrohan21.github.io/skies/)** or [download the Android app](https://github.com/parekhrohan21/skies/releases/latest).
+
 A mobile-first weather app: as many lists and places as you like, each with live weather, local time and the difference from yours. No account, no server, no build step.
 
 ## Run it
 
     python3 -m http.server 4173 --bind 127.0.0.1 --directory weather
 
-Open http://localhost:4173. To install it on a phone, put the `weather` folder on any static host with HTTPS and choose "Add to Home Screen". Installing, offline use and "Use my location" need HTTPS (or localhost).
+Open http://localhost:4173. To put it online, use any static host with HTTPS. `.github/workflows/web.yml` publishes it to GitHub Pages after each push to `main` that changes `weather/`, once Pages is set to deploy from GitHub Actions. Installing, offline use and "Use my location" need HTTPS (or localhost).
 
 ## Where data lives
 

@@ -14,7 +14,7 @@ export function settle(before, els, side = 0) {
   for (const [el, r] of now) {
     const old = side ? null : before.get(el.dataset.id)?.r;
     if (!old) move(el, [{ opacity: 0, transform: side ? `translateX(${side * 60}px)` : 'translateY(22px) scale(.97)' }, { opacity: 1, transform: 'none' }], 360, { delay: 28 * n++, fill: 'backwards' });
-    else if (Math.abs(old.top - r.top) > 1 || Math.abs(old.height - r.height) > 1) move(el, [{ transform: `translateY(${old.top - r.top}px)` }, { transform: 'none' }], 340);
+    else if (Math.abs(old.top - r.top) > 1 || Math.abs(old.left - r.left) > 1) move(el, [{ transform: `translate(${old.left - r.left}px, ${old.top - r.top}px)` }, { transform: 'none' }], 340);
   }
   if (!side) for (const [id, { el, r }] of before) if (!ids.has(id)) {
     const ghost = el.cloneNode(true); ghost.removeAttribute('data-id'); ghost.inert = true; ghost.setAttribute('aria-hidden', 'true');
