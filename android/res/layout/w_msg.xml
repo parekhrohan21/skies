@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
+<ImageView android:id="@+id/sky" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:src="@drawable/widget_preview" android:contentDescription="@null" />
+<TextView android:id="@+id/msg" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:padding="8dp" android:textColor="#FFFFFFFF" android:textSize="13sp" android:fontFamily="sans-serif-medium" android:text="Skies" />
+</FrameLayout>

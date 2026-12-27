@@ -32,4 +32,10 @@ Open-Meteo's free service is for non-commercial use.
 
 `android/build.sh` packages the `weather` folder into `Skies.apk`. It needs a JDK and the Android SDK, but not Gradle. Before each new release, raise `versionCode` in `android/AndroidManifest.xml`.
 
+### Widgets
+
+Four sizes: 1 × 1, 2 × 2, 3 × 1 and 3 × 2. Add them from Settings in the app, or from the phone's own widget list. The layout follows the widget's actual size, so a 1 × 1 stretched tall becomes a column of hours.
+
+`Widgets.java` draws them from forecasts the web code hands over (`weather/js/widget-data.js`). When those are over 45 minutes old, `RefreshJob` loads `weather/widget.html` out of sight to fetch new ones; Android decides exactly when. After changing `weather/js/icons.js`, run `node android/tools/widget-icons.mjs` on a Mac to redraw the widget pictures.
+
 The first build creates a signing key in `android/signing/`, which git ignores. Keep it private and backed up. Phones only accept an update signed with the same key.

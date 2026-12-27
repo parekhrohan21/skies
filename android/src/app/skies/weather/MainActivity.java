@@ -2,6 +2,8 @@ package app.skies.weather;
 
 import android.Manifest;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -17,15 +19,13 @@ import android.webkit.*;
 import android.widget.FrameLayout;
 import android.window.OnBackInvokedDispatcher;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
+import org.json.JSONObject;
 
 /** Shows the bundled web app and connects it to the phone: back button, location, backup files, screen edges. */
 public class MainActivity extends Activity {
-    // A reserved, never-resolving host. It gives the bundled files a secure origin with its own storage.
-    private static final String HOST = "appassets.androidplatform.net";
+    private static final String HOST = Site.HOST;
     private static final int LOCATION = 1, OPEN_FILE = 2, SAVE_FILE = 3;
 
     private FrameLayout root;
@@ -33,10 +33,12 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> fileCallback;
     private GeolocationPermissions.Callback geoCallback;
     private String geoOrigin, backupText;
+    private volatile String openPlace;
     private float top, bottom;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state == null) openPlace = placeIn(getIntent());
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.rgb(10, 14, 23));
         setContentView(root);
@@ -51,17 +53,13 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(Color.TRANSPARENT);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        WebSettings s = web.getSettings();
-        s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setAllowFileAccess(false);
-        s.setAllowContentAccess(false);
+        Site.setUp(web);
         web.addJavascriptInterface(new Bridge(), "SkiesAndroid");
         web.setWebViewClient(new Client());
         web.setWebChromeClient(new Chrome());
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true);
         root.addView(web, new FrameLayout.LayoutParams(-1, -1));
-        web.loadUrl("https://" + HOST + "/index.html");
+        web.loadUrl(Site.URL + "index.html");
     }
 
     // ---- screen edges and keyboard ----
@@ -85,7 +83,7 @@ public class MainActivity extends Activity {
     }
 
     private void sendInsets() {
-        if (web != null) web.evaluateJavascript("document.documentElement.style.setProperty('--top','" + top + "px');document.documentElement.style.setProperty('--bottom','" + bottom + "px')", null);
+        if (web != null) web.evaluateJavascript("{const r=document.documentElement;if(r){r.style.setProperty('--top','" + top + "px');r.style.setProperty('--bottom','" + bottom + "px')}}", null);
     }
 
     // ---- back button ----
@@ -100,15 +98,7 @@ public class MainActivity extends Activity {
 
     private class Client extends WebViewClient {
         @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest q) {
-            Uri u = q.getUrl();
-            if (!HOST.equals(u.getHost())) return null;
-            String path = u.getPath() == null || u.getPath().equals("/") ? "/index.html" : u.getPath();
-            try {
-                InputStream in = getAssets().open("www" + path);
-                return new WebResourceResponse(mime(path), path.endsWith(".png") ? null : "utf-8", 200, "OK", Collections.singletonMap("Cache-Control", "no-cache"), in);
-            } catch (IOException e) {
-                return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", Collections.emptyMap(), null);
-            }
+            return Site.serve(MainActivity.this, q.getUrl());
         }
 
         @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest q) {
@@ -126,13 +116,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    private static String mime(String p) {
-        if (p.endsWith(".html")) return "text/html";
-        if (p.endsWith(".js")) return "text/javascript";
-        if (p.endsWith(".css")) return "text/css";
-        if (p.endsWith(".svg")) return "image/svg+xml";
-        if (p.endsWith(".png")) return "image/png";
-        return "application/json";
+    // ---- opened from a widget ----
+
+    private static String placeIn(Intent i) { return i != null && i.getData() != null && "skies".equals(i.getData().getScheme()) ? i.getData().getSchemeSpecificPart() : null; }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String place = placeIn(i);
+        if (place != null) web.evaluateJavascript("window.skiesOpen ? (skiesOpen(" + JSONObject.quote(place) + "), true) : false", ok -> { if (!"true".equals(ok)) openPlace = place; });
     }
 
     // ---- location and choosing a backup file ----
@@ -165,7 +156,15 @@ public class MainActivity extends Activity {
 
     // ---- saving a backup file ----
 
-    private class Bridge {
+    private class Bridge extends Site.Bridge {
+        Bridge() { super(MainActivity.this); }
+        /** The place whose widget started the app, once. */
+        @JavascriptInterface public String takeOpen() { String p = openPlace; openPlace = null; return p; }
+        @JavascriptInterface public boolean addWidget(String kind) {
+            Class<?> k = "tiny".equals(kind) ? WidgetTiny.class : "square".equals(kind) ? WidgetSquare.class : "strip".equals(kind) ? WidgetStrip.class : WidgetPanel.class;
+            AppWidgetManager m = getSystemService(AppWidgetManager.class);
+            return m.isRequestPinAppWidgetSupported() && m.requestPinAppWidget(new ComponentName(context, k), null, null);
+        }
         @JavascriptInterface public void saveBackup(String name, String text) {
             runOnUiThread(() -> {
                 backupText = text;

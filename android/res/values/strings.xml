@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="d_tiny">Temperature at a glance</string>
+    <string name="d_square">Weather, local time, and today’s high and low</string>
+    <string name="d_strip">Weather with local time and time difference</string>
+    <string name="d_panel">Weather, local time and the next few hours</string>
+</resources>
