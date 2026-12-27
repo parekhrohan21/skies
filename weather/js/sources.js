@@ -322,6 +322,7 @@ export async function fetchWeather(p, prev) {
 
 /** Conditions at `now`, read off the saved forecast so it stays right between refreshes and offline. */
 export function currentFrom(w, now = nowSec()) {
+  if (w.base) { const c = currentFrom(w.base, now); return c && { ...c, real: c.temp, temp: c.feels ?? c.temp }; } // feels-like view
   const i = w.hours.findLastIndex(h => h.t <= now), a = w.hours[Math.max(i, 0)], b = w.hours[i + 1];
   if (!a || now - a.t > 2 * H) return null;
   const r = { ...a }, k = Math.min(1, Math.max(0, (now - a.t) / H));

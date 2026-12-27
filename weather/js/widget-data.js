@@ -14,7 +14,7 @@ export function widgetData(p, w, units, now = nowSec()) {
   const points = [{ ...cur, t: now }, ...w.hours.filter(h => h.t > now).slice(0, 48)].filter(h => h.temp != null).map(h => {
     const day = isDay(h.t, p.lat, p.lon), d = w.days.find(x => x.key === dateKey(h.t, p.tz)), diff = difference(h.t, p.tz);
     return {
-      t: h.t, temp: Math.round(temp(h.temp) * 10) / 10, text: condition(h.code, day), icon: iconName(h.code, day), pop: h.code >= 51 && h.pop >= 15 ? Math.round(h.pop / 5) * 5 : 0,
+      t: h.t, temp: Math.round(temp(h.temp) * 10) / 10, text: `${units.feels ? 'Feels · ' : ''}${condition(h.code, day)}`, icon: iconName(h.code, day), pop: h.code >= 51 && h.pop >= 15 ? Math.round(h.pop / 5) * 5 : 0,
       label: hourLabel(h.t, p.tz, units.h24), sky: skyColors(sunAltitude(h.t, p.lat, p.lon), h.code ?? 1, h.cloud ?? 0).map(hex), stars: !day && h.code < 3,
       hi: d ? Math.round(temp(d.hi)) : null, lo: d ? Math.round(temp(d.lo)) : null, diff: diff.min ? diff.text : 'Your time',
     };

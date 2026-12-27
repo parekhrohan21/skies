@@ -6,6 +6,7 @@
 import * as db from './js/store.js';
 import { fetchWeather } from './js/sources.js';
 import { widgetData } from './js/widget-data.js';
+import { feelsView } from './js/feels.js';
 const A = window.SkiesAndroid;
 try {
   const S = await db.get('kv', 'state');
@@ -16,7 +17,7 @@ try {
     if (!w || Date.now() / 1000 - w.at > 1500) {
       try { w = await fetchWeather(p, w); await db.put('weather', id, w); } catch { /* keep the saved forecast */ }
     }
-    const d = w && widgetData(p, w, S.units);
+    const d = w && widgetData(p, S.units.feels ? feelsView(w, p) : w, S.units);
     if (d) A.publish(id, JSON.stringify(d));
   }));
 } finally { A.refreshed(); }

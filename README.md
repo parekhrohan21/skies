@@ -10,7 +10,7 @@ Open http://localhost:4173. To install it on a phone, put the `weather` folder o
 
 ## Where data lives
 
-Lists, settings and saved forecasts are in the browser's IndexedDB. Only a place's coordinates or your search text go to the weather and place-name services.
+Lists, settings and saved forecasts are in the browser's IndexedDB. Only a place's coordinates or your search text go to the weather, place-name and landmark services.
 
 ## Weather sources
 
@@ -23,6 +23,10 @@ Lists, settings and saved forecasts are in the browser's IndexedDB. Only a place
 South Korea and Australia are wired up but their models returned no data in December 2026, so they show the global blend until the data returns. To add a country, edit `INSTITUTES` in `weather/js/sources.js`.
 
 Open-Meteo's free service is for non-commercial use.
+
+## Landmark backgrounds
+
+`weather/js/landmarks.js` asks Wikipedia what's near a place, keeps recognisable sights (never tragedies, offices or stations), and ranks them by how many people read about them. The photo comes from Wikimedia Commons, is turned grey on the device and tinted by the sky, and is saved so it's fetched once. Each forecast credits its photo. Requests run one at a time and wait when Wikimedia says to. They can be turned off in Settings.
 
 ## Tests
 

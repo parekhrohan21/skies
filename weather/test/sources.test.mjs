@@ -1,4 +1,6 @@
 // Run with: node --test
+import { feelsView } from '../js/feels.js';
+import { rank } from '../js/landmarks.js';
 import { widgetData } from '../js/widget-data.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,4 +53,13 @@ test('widgets get the right local hour, units and time difference', () => {
   const d = widgetData(p, w, { temp: 'f', h24: true }, T + 1800);
   assert.equal(d.points[0].temp, 32.9); assert.equal(d.points[1].t, T + H); assert.equal(d.points[1].label, '06:30'); assert.equal(d.points.length, 49);
   assert.match(d.points[0].sky.join(), /^(#[0-9a-f]{6},?){3}$/); assert.equal(widgetData(p, w, { temp: 'c' }, T + 40 * 24 * H), null);
+});
+test('feels-like view swaps every temperature, even with a live reading', () => {
+  const p = { ...London }, w = { ...assemble(London, base(i => ({ temp: 10, feels: i < 24 ? 6 : 8 })), null, T), obs: { t: T, temp: 12 } }, v = feelsView(w, p);
+  const c = currentFrom(v, T); assert.deepEqual([c.temp, c.real], [8, 12]); assert.equal(v.hours[3].temp, 6); assert.equal(v.days[0].hi, 6); assert.equal(w.hours[3].temp, 10); assert.equal(currentFrom(w, T).temp, 12);
+});
+test('landmarks: famous sights first, tragedies and offices never', () => {
+  const pg = (title, description, v, pageimage = 'a.jpg') => ({ title, description, pageimage, pageviews: { a: v }, coordinates: [{ lat: 51.5, lon: -0.12 }] });
+  const r = rank([pg('Tower Attack', 'Terrorist attack in London', 9999), pg('Big Tower', 'Clock tower in London', 500), pg('Auschwitz-Birkenau State Museum', 'Museum in Poland', 9999), pg('Dome', 'Monument to the victims of the atomic bombing', 9999), pg('Camp Museum', 'Museum at a former concentration camp', 9999), pg('Tower Holdings', 'Company in London', 900), pg('Old Bridge', 'Bridge in London', 90, 'x.svg'), pg('Tiny Chapel', 'Chapel in London', 2), pg('London', 'Capital city of England', 5000)], { ...London, name: 'London' });
+  assert.deepEqual(r.map(x => x.name), ['Big Tower', 'London', 'Tiny Chapel']);
 });

@@ -178,3 +178,16 @@ dialog::backdrop { background: #03060c73 } dialog.tall { height: calc(100dvh - v
 body { -webkit-user-select: none; user-select: none } input, .al p { -webkit-user-select: text; user-select: text }
 /* Cards get their glass edge from plain shadows, which are cheaper than a mask on every card of a long list. */
 .card::after { -webkit-mask: none !important; mask: none !important; background: none !important; padding: 0 !important; box-shadow: inset 0 0 0 1px #ffffff2b, inset 1px 1px 0 #ffffff47, inset -1px -1px 0 #ffffff1f }
+
+/* ---- Landmarks ----
+   A grey photo tinted by the sky, with its brightest parts held back. By day it always darkens the sky (multiply), so white
+   text gets easier to read. By night it adds a faint glow of at most 11%. */
+#sky { isolation: isolate } #scene { position: relative }
+#sight, .card.sight > .pic { position: absolute; inset: 0; background: linear-gradient(#0000003d, #0000003d), var(--sight) center var(--at, 50%) / cover no-repeat; mix-blend-mode: multiply; opacity: .6; pointer-events: none }
+#sight { bottom: 34%; -webkit-mask: linear-gradient(#000 55%, #0000); mask: linear-gradient(#000 55%, #0000); display: none } #sight.sight { display: block }
+#sight.dark, .card.dark > .pic { mix-blend-mode: screen; opacity: .15 }
+.card { isolation: isolate } .card.sight > .pic { inset: 0 0 0 35%; -webkit-mask: linear-gradient(90deg, #0000, #000 60%); mask: linear-gradient(90deg, #0000, #000 60%); z-index: -1 }
+.feel { width: fit-content; margin: 14px auto 0 !important } .feel button { padding: 0 16px !important; white-space: nowrap; flex: none !important }
+.t small { display: block; font-size: 12.5px; font-weight: 550; line-height: 1.2; letter-spacing: 0; text-align: right }
+.src a { color: inherit } .src .btn { margin-top: 12px }
+.seg + p { margin-top: 10px }
