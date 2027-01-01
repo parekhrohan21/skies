@@ -1,3 +1,4 @@
+import { skyColors, materialColors } from '../js/sky.js';
 import { readFileSync, readdirSync } from 'node:fs';
 // Run with: node --test
 import { newer } from '../js/update.js';
@@ -71,4 +72,12 @@ test('update check compares versions as numbers', () => {
 test('every script is saved for offline use', () => {
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   for (const f of readdirSync(new URL('../js/', import.meta.url))) assert.ok(sw.includes(`'${f.replace('.js', '')}'`), `${f} is missing from sw.js`);
+});
+test('Material colours are readable in every sky', () => {
+  const lum = c => c.match(/\d+/g).map(v => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); }, white = 'rgb(255 255 255)';
+  for (let alt = -40; alt <= 70; alt += 1) for (const code of [0, 2, 3, 45, 61, 65, 75, 95]) for (const cloud of [0, 100]) {
+    const m = materialColors(skyColors(alt, code, cloud), alt > -0.833);
+    for (const [name, a, b] of [['card', white, m.card], ['tonal', white, m.tonal], ['button', m.on, m.primary], ['soft on box', m.soft, m.box], ['soft on button', m.soft, m.top], ['primary on box', m.primary, m.box]]) assert.ok(contrast(a, b) >= 4.5, `${name} ${contrast(a, b).toFixed(2)} at ${alt}, ${code}`);
+  }
 });

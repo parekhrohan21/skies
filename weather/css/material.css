@@ -1,0 +1,64 @@
+/* The Material look, chosen in Settings. Flat tones instead of glass, in a palette that js/sky.js makes from the sky (--m-*).
+   It only changes styles: the markup is the same as for the glass look in app.css. */
+.material { --accent: var(--m-primary); --soft: var(--m-soft); --ink: var(--m-surface); --raise: var(--m-box); --raise2: var(--m-high); --line: #ffffff14;
+  font-family: Roboto, 'Google Sans Text', system-ui, 'Segoe UI', sans-serif }
+.material :is(.glass, .box, .card, dialog)::after, .material #ambient::after, .material #sky::after { display: none }
+.material .only-glass { display: none }
+
+/* ---- pressing: a tint and a change of shape, not a bounce ---- */
+.material :is(button, .btn, .glass, .card) { transition: border-radius .22s cubic-bezier(.3, 1.4, .5, 1), background-color .2s, opacity .2s }
+.material :is(button, .btn, .glass):active:not(:disabled), .material .glass:has(button:active), .material .card:has(.open:active) { transform: none !important; filter: none }
+.material :is(.btn, .ib, .chip, .day, .row, .wid button, .seg button, .glass.find, .glass.txt):active:not(:disabled) { background-image: linear-gradient(#ffffff24, #ffffff24) }
+.material :is(.btn, .glass.txt, .sh .ib):active { border-radius: 12px } .material .glass.find:active { border-radius: 18px } .material .ib.big:active { border-radius: 27px }
+.material .card:has(.open:active) { border-radius: 16px }
+
+/* ---- home ---- */
+.material .glass { background: var(--m-high); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none }
+.material .top h1 { font-weight: 500; letter-spacing: -.01em }
+.material .top .txt { background: var(--m-tonal); font-weight: 500; min-height: 44px } .material .group { background: none }
+.material .lists { gap: 8px }
+.material .chip { border-radius: 12px; color: var(--m-soft); font-weight: 500; box-shadow: inset 0 0 0 1px var(--m-top) }
+.material .chip[aria-pressed=true] { color: #fff; box-shadow: none } .material .chip[aria-pressed=true]::before { background: var(--m-tonal); box-shadow: none }
+.material .card { border-radius: 28px; box-shadow: none; background: var(--a) } .material .card.wait, .material .edit .card { background: var(--m-box) } .material .drag { background: var(--m-top) !important; box-shadow: 0 6px 18px #0006 }
+.material .edit .cards { gap: 3px } .material .edit .card { border-radius: 8px } .material .edit .card:first-child { border-radius: 24px 24px 8px 8px } .material .edit .card:last-child { border-radius: 8px 8px 24px 24px } .material .edit .card:only-child { border-radius: 24px }
+.material .open { text-shadow: none } .material .open .n { font-weight: 500; font-size: 22px; letter-spacing: 0 } .material .open .d, .material .open .c, .material .open .h { font-weight: 500 } .material .open .d small { font-weight: 400; opacity: 1 }
+.material .open .t { font-weight: 400; font-size: 48px } .material .card.stars::before { display: none }
+.material .dock .find { height: 56px; border-radius: 28px; font-weight: 400 } .material .ib.big { width: 56px; height: 56px; border-radius: 18px; background: var(--m-primary); color: var(--m-on) }
+.material .btn { color: var(--m-on); font-weight: 500 } .material .btn.quiet { background-color: var(--m-tonal); color: #fff }
+.material :is(.foot, .empty p, .upd) { color: var(--m-soft) }
+
+/* ---- forecast ---- */
+.material #sky { background: linear-gradient(var(--a) 22%, var(--m-surface) 60%) }
+.material .hero { text-align: left; text-shadow: none; position: relative; padding: 0 4px 16px } .material .hero h2 { font-weight: 500; font-size: 28px } .material .hero .reg { font-weight: 400 }
+.material .hero .big { margin: 6px 0 0 -4px; font-weight: 400; font-size: 104px; line-height: 1.04 } .material .hero .cond { font-size: 22px; font-weight: 500 } .material .hero .hl { font-size: 16px; font-weight: 500 }
+.material .hix { display: block; position: absolute; right: 2px; top: 66px } .material .hix .wx { width: 108px; height: 108px }
+.material .when { justify-content: flex-start; font-weight: 500 } .material .feel { margin: 14px 0 0 !important }
+.material .box { background: var(--m-box); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 28px; padding: 16px }
+.material :is(.box > h3, .hd h3) { font-weight: 500; font-size: 14px; color: var(--m-soft); opacity: 1 } .material .lead { font-weight: 500 }
+.material .hi3 { background: var(--m-high); border-radius: 8px } .material .his { gap: 3px } .material .hi3:first-child { border-radius: 20px 8px 8px 20px } .material .hi3:last-child { border-radius: 8px 20px 20px 8px } .material .hi3:only-child { border-radius: 20px } .material .hi3 b { font-weight: 500 } .material .hi3 .ui { color: var(--m-primary) }
+.material .hr, .material .day { font-weight: 500 }
+.material .day, .material .day[aria-pressed=true] { background-color: var(--m-high); border: 0; border-radius: 8px; margin: 3px 0 0; width: 100%; padding: 0 10px 0 12px; box-shadow: none; min-height: 54px; grid-template-columns: 48px 42px 36px 1fr 36px }
+.material .day[aria-pressed=true] { background: var(--m-tonal); border-radius: 20px } .material .day:first-of-type { border-radius: 20px 20px 8px 8px } .material .day:last-of-type { border-radius: 8px 8px 20px 20px }
+.material .rng { height: 8px; border-radius: 4px } .material .rng i { border-radius: 4px } .material .rng u { top: -2px; width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; box-shadow: 0 0 0 3px var(--m-high) }
+.material .uvb { height: 8px; border-radius: 4px } .material .uvb u { top: -3px; width: 4px; height: 14px; margin-left: -2px; border-radius: 2px; box-shadow: 0 0 0 3px var(--m-box) }
+.material .tile strong { font-weight: 500 } .material .wind g path { stroke: var(--m-primary); fill: var(--m-primary) } .material .tube { background: var(--m-top) } .material .tube i { background: var(--m-primary) }
+.material .al summary .ui { color: #ffd24a }
+.material #bar { background: linear-gradient(#0000, var(--m-surface) 70%) } .material #bar .pos.glass { background: var(--m-high); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; height: 56px; border-radius: 28px }
+
+/* ---- connected buttons: the chosen one is a pill, the rest stay square ---- */
+.material .seg { background: none; padding: 0; gap: 3px; border-radius: 0 } .material .seg button { background: var(--m-high); border-radius: 8px; color: var(--m-soft); font-weight: 500; min-height: 48px }
+.material .seg button:first-child { border-radius: 24px 8px 8px 24px } .material .seg button:last-child { border-radius: 8px 24px 24px 8px }
+.material .seg button[aria-pressed=true] { background: none; color: var(--m-on); border-radius: 24px } .material .seg [aria-pressed=true]::before { background: var(--m-primary); box-shadow: none }
+.material .seg.mini button { min-height: 40px } .material .feel button { background: var(--m-top) }
+
+/* ---- sheets ---- */
+.material dialog { background: var(--m-box); -webkit-backdrop-filter: none; backdrop-filter: none; width: 100%; margin: auto auto 0; border-radius: 28px 28px 0 0; padding-bottom: var(--bottom); box-shadow: none }
+.material dialog::backdrop { background: #0009 }
+.material .sh { position: relative; padding-top: 24px } .material .sh::before { content: ''; position: absolute; top: 10px; left: 50%; width: 32px; height: 4px; margin-left: -16px; border-radius: 2px; background: var(--m-soft); opacity: .6 }
+.material .sh h2 { font-weight: 500; font-size: 22px } .material .sh .ib { background: var(--m-high) } .material .sb h3 { font-weight: 500; color: var(--m-primary) } .material :is(.sb p, .mid small, .inp::placeholder) { color: var(--m-soft) }
+.material .inp { background: var(--m-high); border-radius: 28px; height: 56px } .material .wid button { background: var(--m-high); font-weight: 500 } .material .wid i { background: var(--m-primary); box-shadow: none }
+.material .row .mid b { font-weight: 500 } .material [aria-checked=true] .box2 { color: var(--m-on) } .material .box2 { border-radius: 6px }
+.material #toast { background: #e6e7ee; color: #1b1c22; border-radius: 12px; font-weight: 400 } .material #toast button { color: var(--m-tonal); font-weight: 500 }
+@media (min-width: 700px) { .material dialog { margin: auto; border-radius: 28px; padding-bottom: 0 } .material .sh::before { display: none } .material .sh { padding-top: 16px } }
+@media (max-width: 340px) { .material .hero .big { font-size: 84px } .material .hix .wx { width: 84px; height: 84px } }
+.material [data-do=member-open].ib.big { background: var(--m-high); color: #fff }

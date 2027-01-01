@@ -1,7 +1,7 @@
 import * as db from './store.js';
 import { fetchWeather, currentFrom, searchPlaces, searchWider, placeAt, withZone } from './sources.js';
 import { clock, hourLabel, weekday, dateLabel, dateKey, difference, ago, nowSec, deviceZone } from './time.js';
-import { sunAltitude, isDay, skyColors } from './sky.js';
+import { sunAltitude, isDay, skyColors, materialColors } from './sky.js';
 import { condition, weatherIcon, ui } from './icons.js';
 import { createScene } from './scene.js';
 import { widgetData } from './widget-data.js';
@@ -33,6 +33,13 @@ const time = (t, tz) => clock(t, tz, S.units.h24);
 const activeList = () => S.lists.find(l => l.id === S.active) || S.lists[0];
 const listsWith = id => S.lists.filter(l => l.places.includes(id));
 
+/** The look: 'glass' or 'material'. Settings switches it, css/material.css holds the Material styles. */
+const material = () => S.units.design === 'material';
+function applyDesign() { document.documentElement.classList.toggle('material', material()); }
+function changeDesign() {
+  const paintAll = () => { applyDesign(); ambient(); $$('.card', home).forEach(fillCard); };
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(paintAll); else paintAll();
+}
 /** Glass strength: 0 is clear, 100 is nearly solid. */
 function applyGlass() { document.documentElement.style.setProperty('--g', (S.units.glass ?? 40) / 100); }
 
@@ -162,9 +169,18 @@ const editRow = p => `<li class="card" data-id="${esc(p.id)}"><button class="ib 
   <button class="ib grip" data-grip aria-label="Reorder ${esc(p.name)}. Use the up and down arrow keys.">${ui('grip')}</button></li>`;
 
 const whenText = (p, now) => { const d = difference(now, p.tz); return `${time(now, p.tz)}${d.day ? ` ${d.day.toLowerCase()}` : ''} · ${d.min ? d.text : 'Same as you'}`; };
-function paintSky(el, p, c, now) { skyColors(sunAltitude(now, p.lat, p.lon), c?.code ?? 1, c?.cloud ?? 0).forEach((v, i) => el.style.setProperty(['--a', '--b', '--c'][i], v)); }
+/** Colours an element with the sky. In Material the sky becomes one flat tone, and `scope` gets the palette made from it. */
+function paintSky(el, p, c, now, scope, flat = 'card') {
+  const alt = p ? sunAltitude(now, p.lat, p.lon) : -18;
+  let cols = skyColors(alt, c?.code ?? 1, c?.cloud ?? 0);
+  if (material()) {
+    const m = materialColors(cols, alt > -0.833); cols = [m[flat], m[flat], m[flat]];
+    if (scope) for (const k in m) scope.style.setProperty(`--m-${k}`, m[k]);
+  }
+  cols.forEach((v, i) => el.style.setProperty(['--a', '--b', '--c'][i], v));
+}
 /** The home screen glows with the sky of the first place in the list. */
-function ambient() { const p = S.places[activeList().places[0]], w = p && weather.get(p.id), now = nowSec(); if (p) paintSky($('#ambient'), p, w && currentFrom(w, now), now); else ['--a', '--b', '--c'].forEach(v => $('#ambient').style.removeProperty(v)); }
+function ambient() { const p = S.places[activeList().places[0]], w = p && weather.get(p.id), now = nowSec(); if (p || material()) paintSky($('#ambient'), p, w && currentFrom(w, now), now, document.documentElement, 'surface'); else ['--a', '--b', '--c'].forEach(v => $('#ambient').style.removeProperty(v)); }
 function fillCard(li) {
   const id = li.dataset.id, p = S.places[id], w = shown(id), st = status.get(id), now = nowSec(), c = w && currentFrom(w, now), day = isDay(now, p.lat, p.lon);
   const today = todayRange(w, p, now, c), alert = w?.alerts.find(a => !a.until || a.until > now);
@@ -245,7 +261,7 @@ function renderBar() {
 }
 function setSky(id) {
   const p = S.places[id], w = weather.get(id), now = nowSec(), c = w && currentFrom(w, now), alt = sunAltitude(now, p.lat, p.lon);
-  paintSky($('#sky'), p, c, now);
+  paintSky($('#sky'), p, c, now, detail);
   const L = $('#sight'), had = L.style.getPropertyValue('--sight'); L.className = sightClass(L, id, alt > -4); if (L.className && had !== L.style.getPropertyValue('--sight')) move(L, [{ opacity: 0 }, {}], 500);
   scene.show({ code: c?.code ?? 0, alt: Math.round(alt), cloud: Math.round((c?.cloud ?? 0) / 20) * 20, wind: Math.round((c?.wind ?? 0) / 10) * 10 });
 }
@@ -301,7 +317,7 @@ const compass = d => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(d /
 function fillPage(el) {
   const id = el.dataset.id, p = S.places[id], w = shown(id), now = nowSec(), c = w && currentFrom(w, now), st = status.get(id), diff = difference(now, p.tz);
   const strip = $('.hrs', el)?.scrollLeft || 0, focus = el.contains(document.activeElement) ? document.activeElement.dataset.day : null, opened = $$('.al', el).map(d => d.open);
-  const hero = `<header class="hero"><h2>${esc(p.name)}</h2><div class="reg">${esc(p.region)}</div>${c ? `<div class="big">${deg(c.temp)}</div><div class="cond">${condition(c.code, isDay(now, p.lat, p.lon))}</div>` : ''}
+  const hero = `<header class="hero"><h2>${esc(p.name)}</h2><div class="reg">${esc(p.region)}</div>${c ? `<div class="hix">${weatherIcon(c.code, isDay(now, p.lat, p.lon))}</div><div class="big">${deg(c.temp)}</div><div class="cond">${condition(c.code, isDay(now, p.lat, p.lon))}</div>` : ''}
     ${c ? `<div class="hl num">H:${deg(todayRange(w, p, now, c)?.hi)}  L:${deg(todayRange(w, p, now, c)?.lo)}</div>` : ''}
     <div class="when num"><span>${time(now, p.tz)}, ${dateLabel(now, p.tz)}</span><span>${diff.min ? `${diff.text}${diff.min > 0 ? ' of you' : ' you'}` : diff.text}</span></div>
     ${c ? `<div class="seg mini feel" role="group" aria-label="Temperatures shown">${[[0, 'Actual'], [1, 'Feels like']].map(([v, t]) => `<button data-feel="${v}" aria-pressed="${!!S.units.feels === !!v}">${t}</button>`).join('')}</div>` : ''}</header>`;
@@ -446,10 +462,10 @@ function memberSheet(id) {
 }
 
 function settingsSheet() {
-  const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(S.units[k] ?? k === 'sights') === v}">${t}</button>`).join('')}</div>`;
-  showSheet('Settings', `<h3>Temperature</h3>${seg('temp', [['c', '°C'], ['f', '°F']])}<h3>Show temperatures as</h3>${seg('feels', [['false', 'Actual'], ['true', 'Feels like']])}<h3>Wind</h3>${seg('wind', [['kmh', 'km/h'], ['mph', 'mph'], ['ms', 'm/s']])}<h3>Clock</h3>${seg('h24', [['false', '12-hour'], ['true', '24-hour']])}
+  const seg = (k, opts) => `<div class="seg">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${String(S.units[k] ?? { sights: true, design: 'glass' }[k] ?? false) === v}">${t}</button>`).join('')}</div>`;
+  showSheet('Settings', `<h3>Design</h3>${seg('design', [['glass', 'Glass'], ['material', 'Material']])}<h3>Temperature</h3>${seg('temp', [['c', '°C'], ['f', '°F']])}<h3>Show temperatures as</h3>${seg('feels', [['false', 'Actual'], ['true', 'Feels like']])}<h3>Wind</h3>${seg('wind', [['kmh', 'km/h'], ['mph', 'mph'], ['ms', 'm/s']])}<h3>Clock</h3>${seg('h24', [['false', '12-hour'], ['true', '24-hour']])}
     <h3>Landmark backgrounds</h3>${seg('sights', [['true', 'On'], ['false', 'Off']])}<p>Photos come from Wikipedia and Wikimedia Commons and are saved on this device.</p>
-    <h3>Glass</h3><div class="slide"><span>Clear</span><input type="range" min="0" max="100" value="${S.units.glass ?? 40}" aria-label="Glass, from clear to tinted"><span>Tinted</span></div>
+    <div class="only-glass"><h3>Glass strength</h3><div class="slide"><span>Clear</span><input type="range" min="0" max="100" value="${S.units.glass ?? 40}" aria-label="Glass, from clear to tinted"><span>Tinted</span></div></div>
     ${droid?.addWidget ? `<h3>Home screen widgets</h3><p>Pick a size to add one. You can resize it later by touching and holding it.</p><div class="acts wid">${[['tiny', '1 × 1', 1, 1], ['square', '2 × 2', 2, 2], ['strip', '3 × 1', 3, 1], ['panel', '3 × 2', 3, 2]].map(([k, t, w, h]) => `<button data-widget="${k}" aria-label="Add a ${t} widget"><i style="width:${w * 18}px;height:${h * 18}px"></i>${t}</button>`).join('')}</div>` : ''}
     <h3>Backup</h3><p>Your lists are stored only on this device. Clearing browser data deletes them, so save a backup if they matter to you.</p><div class="acts"><button class="btn quiet" data-export>Save a backup</button><button class="btn quiet" data-import>Restore a backup</button></div><input type="file" accept="application/json,.json" hidden>
     <h3>Where the weather comes from</h3><p>Direct from NWS (US), MET Norway, SMHI (Sweden), DWD (Germany, via Bright Sky), FMI (Finland), Met Éireann (Ireland), Environment Canada and the Hong Kong Observatory.</p><p style="margin-top:8px">National forecast models via <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) for the UK, France, Netherlands, Denmark, Switzerland, Austria, Italy, Japan and China. Other countries use a blend of global models. Each forecast names its source.</p><p style="margin-top:8px">Place names from GeoNames and © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors.</p><p style="margin-top:8px">Landmarks from Wikipedia. Photos from Wikimedia Commons, credited at the bottom of each forecast.</p>${updateLine()}`, e => {
@@ -457,6 +473,7 @@ function settingsSheet() {
     if (b.dataset.k) { S.units[b.dataset.k] = /^(true|false)$/.test(b.dataset.v) ? b.dataset.v === 'true' : b.dataset.v; save(); $$(`[data-k=${b.dataset.k}]`, sheet).forEach(x => x.setAttribute('aria-pressed', x === b)); }
     if ('export' in b.dataset) { const text = JSON.stringify({ app: 'skies', lists: S.lists, places: S.places }, null, 1), name = `skies-backup-${dateKey(nowSec(), deviceZone())}.json`; if (window.SkiesAndroid) return SkiesAndroid.saveBackup(name, text); const a = document.createElement('a'), u = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.href = u; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
     if (b.dataset.widget && !droid.addWidget(b.dataset.widget)) toast('Your home screen doesn’t support this. Touch and hold it, then choose Widgets.');
+    if (b.dataset.k === 'design') changeDesign();
     if (b.dataset.k === 'sights') shareWeather();
     if ('import' in b.dataset) $('[type=file]', sheet).click();
   });
@@ -532,7 +549,7 @@ window.skiesOpen = async id => {
 
 // ---------- start ----------
 S = await db.get('kv', 'state').catch(() => null) || db.freshState();
-applyGlass();
+applyGlass(); applyDesign();
 history.replaceState({}, '');
 renderHome();
 shareCatalog(); shareWeather();

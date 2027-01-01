@@ -13,6 +13,8 @@ import android.graphics.*;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.SpannableString;
+import android.text.style.TypefaceSpan;
 import android.util.Base64;
 import android.util.SizeF;
 import android.view.View;
@@ -134,7 +136,7 @@ class Widgets {
         } catch (JSONException ignored) { }
         boolean pick = place == null || (d != null && d.length() == 0);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_msg);
-        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { 0xff18233f, 0xff24345c, 0xff33476f }, false, null, false));
+        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { 0xff18233f, 0xff24345c, 0xff33476f }, false, null, false, false));
         v.setTextViewText(R.id.msg, pick ? "Choose a place" : d == null ? "Loading…" : "Open to refresh");
         v.setOnClickPendingIntent(android.R.id.background, pick ? pickIntent(c, id) : openIntent(c, place));
         return v;
@@ -153,10 +155,13 @@ class Widgets {
         boolean narrow = w < 110, tall = narrow && h >= 135, strip = !narrow && h < 125, square = !narrow && !strip && w < 215, panel = !narrow && !strip && !square;
         RemoteViews v = new RemoteViews(c.getPackageName(), tall ? R.layout.w_tall : narrow ? R.layout.w_tiny : strip ? R.layout.w_strip : square ? R.layout.w_square : R.layout.w_panel);
         JSONArray s = a.getJSONArray("sky");
-        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { Color.parseColor(s.getString(0)), Color.parseColor(s.getString(1)), Color.parseColor(s.getString(2)) }, a.getBoolean("stars"), place, a.optBoolean("dark")));
+        v.setImageViewBitmap(R.id.sky, sky(c, w, h, new int[] { Color.parseColor(s.getString(0)), Color.parseColor(s.getString(1)), Color.parseColor(s.getString(2)) }, a.getBoolean("stars"), place, a.optBoolean("dark"), d.optBoolean("material")));
+        boolean material = d.optBoolean("material");
         String name = d.getString("name"), degrees = Math.round(temp) + "°", range = a.isNull("hi") ? "" : "H:" + Math.max(a.getInt("hi"), Math.round(temp)) + "°  L:" + Math.min(a.getInt("lo"), Math.round(temp)) + "°";
         v.setTextViewText(R.id.name, name);
-        v.setTextViewText(R.id.temp, degrees);
+        CharSequence big = degrees;
+        if (material) { SpannableString s2 = new SpannableString(degrees); s2.setSpan(new TypefaceSpan("sans-serif"), 0, degrees.length(), 0); big = s2; }
+        v.setTextViewText(R.id.temp, big);
         v.setImageViewResource(R.id.icon, icon(c, a));
         if (tall || !narrow) {
             boolean h24 = d.getBoolean("h24");
@@ -176,6 +181,7 @@ class Widgets {
         if (square) v.setViewVisibility(R.id.range, h < 150 ? View.GONE : View.VISIBLE);
         if (panel || tall) {
             v.removeAllViews(R.id.hours);
+            v.setInt(R.id.hours, "setBackgroundResource", material ? R.drawable.material_tray : R.drawable.glass_tray);
             int count = panel ? Math.min(8, (int) ((w - 36) / 40)) : Math.min(8, (int) ((h - 146) / 62)), step = panel && count <= 6 ? 2 : 1, first = b != null && b.getLong("t") - now < 1200 && i + 2 < pts.length() ? i + 2 : i + 1;
             v.setViewVisibility(R.id.hours, count < 1 ? View.GONE : View.VISIBLE);
             for (int k = 0; k < count && first + k * step < pts.length(); k++) {
@@ -211,8 +217,8 @@ class Widgets {
         }
     }
 
-    /** A pane of glass over the sky at that place: its colours, a soft sheen, and a lit rim. */
-    private static Bitmap sky(Context c, float wDp, float hDp, int[] cols, boolean stars, String place, boolean dark) {
+    /** A pane of glass over the sky at that place: its colours, a soft sheen, and a lit rim. Material is one flat tone without them. */
+    private static Bitmap sky(Context c, float wDp, float hDp, int[] cols, boolean stars, String place, boolean dark, boolean material) {
         float full = c.getResources().getDisplayMetrics().density, d = Math.min(full, (float) Math.sqrt(1100000 / (wDp * hDp)));
         int w = Math.max(1, Math.round(wDp * d)), h = Math.max(1, Math.round(hDp * d));
         float r = 24 * d;
@@ -223,7 +229,7 @@ class Widgets {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
         RectF box = new RectF(0, 0, w, h);
         p.setShader(new LinearGradient(0, 0, w * 0.12f, h, cols, new float[] { 0, 0.55f, 1 }, Shader.TileMode.CLAMP));
-        p.setAlpha(240);
+        p.setAlpha(material ? 255 : 240);
         g.drawRoundRect(box, r, r, p);
         p.setAlpha(255);
         Path clip = new Path();
@@ -237,6 +243,7 @@ class Widgets {
             p.setColor(Color.BLACK);
         }
         if (place != null) landmark(c, g, place, dark, w, h, wDp >= 215 || hDp < 125 && wDp >= 110);
+        if (material) { g.restore(); return bmp; }
         p.setShader(new RadialGradient(w * 0.85f, 0, Math.max(w, h) * 0.8f, 0x2effffff, 0x00ffffff, Shader.TileMode.CLAMP));
         g.drawRect(box, p);
         g.restore();

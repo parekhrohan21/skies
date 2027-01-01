@@ -26,6 +26,10 @@ South Korea and Australia are wired up but their models returned no data in Dece
 
 Open-Meteo's free service is for non-commercial use.
 
+## Designs
+
+Settings switches between two looks, for the app and its widgets. Glass is in `weather/css/app.css`. Material is in `weather/css/material.css`, which only restyles the same markup, with a palette that `materialColors` in `weather/js/sky.js` makes from the sky. Check both when changing the interface.
+
 ## Landmark backgrounds
 
 `weather/js/landmarks.js` asks Wikipedia what's near a place, keeps recognisable sights (never tragedies, offices or stations), and ranks them by how many people read about them. The photo comes from Wikimedia Commons, is turned grey on the device and tinted by the sky, and is saved so it's fetched once. Each forecast credits its photo. Requests run one at a time and wait when Wikimedia says to. They can be turned off in Settings. The Android widgets show the same photos.

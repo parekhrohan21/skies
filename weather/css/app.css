@@ -205,3 +205,5 @@ dialog::backdrop { opacity: 0; transition: opacity .3s, display .3s allow-discre
 .box2 { transition: background-color .2s, transform .2s }
 .upd { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 22px; font-size: 14px; color: #ffffffc4 }
 .upd a { text-decoration: none }
+.hix { display: none }
+.sb .only-glass h3 { margin-top: 20px }
